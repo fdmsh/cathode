@@ -16,12 +16,14 @@ const INDEX: &str = include_str!("../../web/index.html");
 const FILES: &[(&str, &str, &[u8])] = &[
     ("app.js", "text/javascript; charset=utf-8", include_bytes!("../../web/app.js")),
     ("app.css", "text/css; charset=utf-8", include_bytes!("../../web/app.css")),
-    // dot-matrix display font: Tiny5 (SIL OFL 1.1, see web/fonts/OFL.txt) with round pixels
-    ("dot.woff2", "font/woff2", include_bytes!("../../web/fonts/dot.woff2")),
+    // display face for titles and numbers: Inter, optical size 32, weights 300-700, Latin + Cyrillic
+    // (SIL OFL 1.1, see web/fonts/OFL.txt)
+    ("display.woff2", "font/woff2", include_bytes!("../../web/fonts/display.woff2")),
 ];
 
-/// The dot font for pages outside the panel (the subscription page can't link to panel assets).
-pub const DOT_FONT: &[u8] = include_bytes!("../../web/fonts/dot.woff2");
+/// One weight (600) of the display face, inlined into pages outside the panel
+/// (the subscription page can't link to panel assets).
+pub const DISPLAY_FONT_600: &[u8] = include_bytes!("../../web/fonts/display-600.woff2");
 
 struct Asset {
     mime: &'static str,

@@ -141,21 +141,21 @@ fn page(title: &str, u: &crate::db::User, list: &[(String, String)], sub_url: &s
     format!(
         r#"<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{title}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='black'/%3E%3Ccircle cx='12.7' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='9.4' cy='9.4' r='1.3' fill='white'/%3E%3Ccircle cx='6.1' cy='12.7' r='1.3' fill='white'/%3E%3Ccircle cx='6.1' cy='16.0' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='16.0' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='22.6' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='25.9' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='6.1' cy='19.3' r='1.3' fill='white'/%3E%3Ccircle cx='9.4' cy='22.6' r='1.3' fill='white'/%3E%3Ccircle cx='12.7' cy='25.9' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='25.9' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='25.9' r='1.3' fill='white'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='black'/%3E%3Cg transform='translate(4 4)' fill='none' stroke-linecap='round' stroke-width='2.6'%3E%3Cpath d='M17.1 6.9A8 8 0 1 0 17.1 17.1' stroke='white'/%3E%3Cpath d='M14.6 12H22.4' stroke='%23ff3b30'/%3E%3Ccircle cx='11' cy='12' r='2.2' fill='white' stroke='none'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-@font-face{{font-family:Dot;src:url(data:font/woff2;base64,{font}) format("woff2");font-display:swap}}
+@font-face{{font-family:Display;font-weight:600;src:url(data:font/woff2;base64,{font}) format("woff2");font-display:swap}}
 :root{{color-scheme:dark;--bg:#000;--tx:#fff;--mut:#8a8a8a;--ln:#1f1f1f;--ln2:#2e2e2e;--ac:#fff;--acfg:#000;--red:#ff3b30}}
 @media(prefers-color-scheme:light){{:root{{color-scheme:light;--bg:#fff;--tx:#000;--mut:#707070;--ln:#e8e8e8;--ln2:#d2d2d2;--ac:#000;--acfg:#fff;--red:#d71921}}}}
 *{{box-sizing:border-box}}body{{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased}}
 .w{{max-width:520px;margin:0 auto;padding:28px 16px 40px}}
-h1{{font:32px/1.1 Dot,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.02em;margin:4px 0 22px;overflow-wrap:anywhere}}
+h1{{font:600 30px/1.15 Display,system-ui,sans-serif;letter-spacing:-.02em;margin:4px 0 22px;overflow-wrap:anywhere}}
 .lbl{{font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin:0 0 10px}}
 .c{{border:1px solid var(--ln);border-radius:20px;padding:18px;margin-bottom:14px}}
 .row{{display:flex;justify-content:space-between;padding:6px 0;gap:12px}}.row span:first-child{{color:var(--mut)}}
 .st{{font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;padding:2px 9px;border-radius:999px;border:1px solid var(--ac)}}
 .st.ok{{background:var(--ac);color:var(--acfg)}}.st.bad{{background:var(--red);border-color:var(--red);color:#fff}}
-.bar{{height:6px;margin:8px 0 4px;background:radial-gradient(circle,var(--ln2) 1.6px,transparent 2px) 0 50%/7px 6px repeat-x;overflow:hidden}}
-.bar i{{display:block;height:100%;background:radial-gradient(circle,var(--tx) 1.6px,transparent 2px) 0 50%/7px 6px repeat-x}}
+.bar{{height:4px;margin:8px 0 4px;background:var(--ln2);border-radius:4px;overflow:hidden}}
+.bar i{{display:block;height:100%;background:var(--tx);border-radius:4px}}
 .qr{{display:flex;justify-content:center}}.qr svg{{width:220px;height:220px;border-radius:14px;background:#fff;padding:6px}}
 .btn,button{{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;border:1px solid var(--ln2);border-radius:999px;background:transparent;color:var(--tx);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;margin:6px 6px 0 0}}
 .btn:hover,button:hover{{border-color:var(--tx)}}
@@ -180,7 +180,7 @@ h1{{font:32px/1.1 Dot,ui-monospace,monospace;text-transform:uppercase;letter-spa
 <script>function cp(b){{navigator.clipboard.writeText(b.dataset.v).then(()=>{{const t=b.textContent;b.textContent='✓';setTimeout(()=>b.textContent=t,1200)}})}}</script>
 </body></html>"#,
         lang = if ru { "ru" } else { "en" },
-        font = crate::util::b64(crate::web::assets::DOT_FONT),
+        font = crate::util::b64(crate::web::assets::DISPLAY_FONT_600),
         title = html_escape(title),
         name = html_escape(&u.name),
         scls = status.1,

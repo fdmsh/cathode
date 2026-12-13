@@ -215,43 +215,37 @@ function h(tag, props, ...kids) {
   for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
 }
-// icons: 7×7 dot matrix ('#' lit, 'r' lit red, '.' off)
+// icons: thin line icons, 24×24
 const I = {
-  dash:'###.###|#.#.#.#|###.###|.......|###.###|#.#.#.#|###.###',
-  users:'..###..|.#...#.|.#...#.|..###..|.......|.#####.|#.....#',
-  inb:'#######|#.#...#|#######|.......|#######|#.#...#|#######',
-  set:'.#.....|#######|.#.....|.......|....#..|#######|....#..',
-  log:'#######|.......|#####..|.......|#######|.......|###....',
-  qr:'###.###|#.#.#.#|###.###|.......|###.#.#|#.#..#.|###.#.#',
-  edit:'.....##|....#.#|...#.#.|..#.#..|.#.#...|#.#....|##.....',
-  trash:'..###..|#######|.#...#.|.#.#.#.|.#.#.#.|.#...#.|..###..',
-  copy:'####...|#..#...|#.#####|###...#|..#...#|..#...#|..#####',
-  plus:'.......|...#...|...#...|.#####.|...#...|...#...|.......',
-  x:'.......|.#...#.|..#.#..|...#...|..#.#..|.#...#.|.......',
-  refresh:'..##.#.|.#..##.|#.....#|#.....#|#.....#|.#...#.|..###..',
-  out:'###....|#...#..|#....#.|#.#####|#....#.|#...#..|###....',
-  moon:'..###..|.##....|##.....|##.....|##....#|.##..##|..###..',
-  globe:'..###..|.#.#.#.|#..#..#|#######|#..#..#|.#.#.#.|..###..',
-  arrow:'..#####|.....##|....#.#|...#..#|..#....|.#.....|#......',
-  ext:'....###|.....##|###.#.#|#..#...|#.....#|#.....#|#######',
-  dice:'#######|#.....#|#.#.#.#|#..#..#|#.#.#.#|#.....#|#######',
-  shield:'#######|#.....#|#.....#|#.....#|.#...#.|..#.#..|...#...',
-  zap:'....##.|...##..|..##...|.#####.|...##..|..##...|.##....',
-  key:'.......|.###...|#...#..|#...###|#...#.#|.###..#|.......',
-  node:'..###..|..###..|...#...|.#####.|.#...#.|###.###|###.###',
-  route:'##.....|##.....|.#.....|.#####.|.....#.|.....##|.....##',
-  layers:'...#...|.##.##.|#.....#|.##.##.|#.....#|.##.##.|...#...',
-  code:'.......|#......|.#.....|..#....|.#.....|#..####|.......',
-  star:'...#...|...#...|#######|.#####.|..###..|.##.##.|.#...#.',
+  dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  inb:'<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/>',
+  set:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  log:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
+  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
+  arrow:'<path d="M7 17 17 7M17 7H9M17 7v8"/>',
+  ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
+  dice:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+  node:'<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
+  route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
 };
-const dmDots = (bits) => bits.split('|').map((row, y) => [...row].map((c, x) => (c === '.' ? '' : `<circle cx="${x + 0.5}" cy="${y + 0.5}" r=".4"${c === 'r' ? ' class="r"' : ''}/>`)).join('')).join('');
-const DM = {}; for (const k in I) DM[k] = dmDots(I[k]);
-const dmSvg = (dots, size) => `<svg class="dm" viewBox="0 0 7 7" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
-// logo: a "C" of dots with a red cathode ray coming out of its centre
-const LOGO_BITS = '..###..|.#.....|#......|#..#rrr|#......|.#.....|..###..';
+// logo: a "C" with a red cathode ray leaving through its opening
+const LOGO_SVG = '<svg class="lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M17.1 6.9A8 8 0 1 0 17.1 17.1"/><path class="r" d="M14.6 12H22.4"/><circle cx="11" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>';
 const logo = () => h('div', { class: 'logo', role: 'img', 'aria-label': 'Cathode' },
-  h('span', { class: 'wm', 'aria-hidden': 'true', html: `${dmSvg(dmDots(LOGO_BITS), 24)}Cathode` }));
-const icon = (n, cls) => h('span', { class: 'ic' + (cls ? ' ' + cls : ''), style: 'display:inline-flex', html: dmSvg(DM[n] || '', 14) });
+  h('span', { class: 'wm', 'aria-hidden': 'true', html: `${LOGO_SVG}Cathode` }));
+const icon = (n, cls) => h('span', { class: 'ic' + (cls ? ' ' + cls : ''), style: 'display:inline-flex', html: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>` });
 
 // ---------------------------------------------------------------- format
 const fmtB = (b) => {
@@ -402,8 +396,7 @@ async function start() {
 }
 
 // ---------------------------------------------------------------- dashboard
-// "↓ 739.2 Kbit/s", "2 д 16 ч": digits in the dot face, letters and arrows in the text face
-// (the dot face only has a crisp uppercase)
+// "↓ 739.2 Kbit/s", "2 д 16 ч": big digits in the display face, units and arrows small in the text face
 function dotVal(v) {
   if (typeof v !== 'string') return v;
   return v.split(/([\p{L}/↑↓]+)/u).filter(Boolean).map((p) => (/[\p{L}/↑↓]/u.test(p) ? h('span', { class: 'unit' }, p) : p));
@@ -420,28 +413,33 @@ function niceTicks(max) {
   const out = []; for (let x = 0; x <= top + 1e-9; x += step) out.push(x * unit);
   return out;
 }
+function roundTop(x, y, w, hgt, r) {
+  r = Math.min(r, w / 2, hgt);
+  return `M${x},${y + hgt}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hgt}Z`;
+}
 function trafficChart(days, nowTs) {
   const today = Math.floor(nowTs / 86400), map = new Map(days.map((d) => [d.day, d]));
   const data = []; for (let i = 29; i >= 0; i--) { const d = today - i, x = map.get(d) || { up: 0, down: 0 }; data.push({ day: d, up: x.up, down: x.down }); }
-  // a dot-matrix display: one column of dots per day, unlit dots form the grid
   const W = 760, H = 230, pl = 64, pr = 6, pt = 10, pb = 26, iw = W - pl - pr, ih = H - pt - pb;
   const ticks = niceTicks(Math.max(1, ...data.map((d) => d.up + d.down))), top = ticks[ticks.length - 1];
-  const bw = iw / data.length, P = 7.75, R = 2.7, ROWS = Math.floor(ih / P), base = pt + ih;
+  const bw = iw / data.length, barW = Math.max(4, Math.min(16, bw * 0.62)), base = pt + ih, GAP = 2;
   const y = (v) => (v / top) * ih;
-  const lit = (v) => (v > 0 ? Math.max(1, Math.round((v / top) * ROWS)) : 0);
   const dlabel = (d) => { const dt = new Date(d * 86400000); return dt.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' }); };
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('chart_title')}"><g class="axis">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('chart_title')}"><g class="grid">`;
+  for (const tk of ticks) { const yy = base - y(tk); s += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}"/>`; }
+  s += '</g><g class="axis">';
   for (const tk of ticks) s += `<text x="${pl - 10}" y="${base - y(tk) + 4}" text-anchor="end">${fmtB(tk)}</text>`;
   data.forEach((d, i) => { if (i % 5 === 4 || i === data.length - 1) s += `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dlabel(d.day)}</text>`; });
   s += '</g><g>';
   data.forEach((d, i) => {
-    const cx = (pl + i * bw + bw / 2).toFixed(1);
-    let nd = lit(d.down), nu = lit(d.up);
-    if (nd + nu > ROWS) { if (nu > 1) nu = ROWS - nd; else nd = ROWS - nu; }
-    for (let r = 0; r < ROWS; r++) {
-      const cls = r < nd ? 's1' : r < nd + nu ? 's2' : 's0';
-      s += `<circle class="${cls}" cx="${cx}" cy="${(base - P / 2 - r * P).toFixed(1)}" r="${R}"/>`;
-    }
+    const x = pl + i * bw + (bw - barW) / 2;
+    let hd = d.down > 0 ? Math.max(1.5, y(d.down)) : 0, hu = d.up > 0 ? Math.max(1.5, y(d.up)) : 0;
+    if (hd && hu) { // 2px surface-colored gap between segments
+      if (hu > GAP + 1.5) hu -= GAP; else hd = Math.max(1.5, hd - GAP);
+      s += `<rect class="s1" x="${x}" y="${base - hd}" width="${barW}" height="${hd}"/>`;
+      s += `<path class="s2" d="${roundTop(x, base - hd - GAP - hu, barW, hu, 4)}"/>`;
+    } else if (hd) s += `<path class="s1" d="${roundTop(x, base - hd, barW, hd, 4)}"/>`;
+    else if (hu) s += `<path class="s2" d="${roundTop(x, base - hu, barW, hu, 4)}"/>`;
   });
   s += '</g><g>';
   data.forEach((d, i) => { s += `<rect class="hit" data-i="${i}" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${ih}"/>`; });
@@ -455,7 +453,7 @@ function trafficChart(days, nowTs) {
     const d = data[+i], sc = svg.clientWidth / W;
     tip.innerHTML = `<b>${fmtDate(d.day * 86400)}</b><br><i style="background:var(--s1)"></i>${t('download')}: ${fmtB(d.down)}<br><i style="background:var(--s2)"></i>${t('upload')}: ${fmtB(d.up)}<br>${t('total')}: ${fmtB(d.up + d.down)}`;
     tip.style.left = Math.min(Math.max((pl + +i * bw + bw / 2) * sc, 70), svg.clientWidth - 70) + 'px';
-    tip.style.top = (base - Math.max(lit(d.up + d.down), 1) * P) * sc + 'px';
+    tip.style.top = (base - y(d.up + d.down)) * sc + 'px';
     tip.classList.remove('hidden');
   });
   svg.addEventListener('mouseleave', () => tip.classList.add('hidden'));
