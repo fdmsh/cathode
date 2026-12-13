@@ -382,7 +382,7 @@ function showLogin() {
   if (cleanup) { cleanup(); cleanup = null; }
   MAIN = null;
   document.querySelectorAll('.ov').forEach((o) => o.remove()); modalCount = 0;
-  const err = h('div', { class: 'small', style: 'color:var(--bad);min-height:20px;margin-top:8px' });
+  const err = h('div', { class: 'small', style: 'color:var(--red);min-height:20px;margin-top:8px' });
   const u = h('input', { autocomplete: 'username', required: true, autofocus: true });
   const p = h('input', { type: 'password', autocomplete: 'current-password', required: true });
   const btn = h('button', { class: 'btn pri', style: 'width:100%;margin-top:6px', type: 'submit' }, t('sign_in'));
@@ -550,7 +550,7 @@ function viewUsers(main) {
   function expCell(u) {
     if (u.expire_at > 0) {
       const left = Math.ceil((u.expire_at - now()) / 86400);
-      return h('div', null, fmtDate(u.expire_at), h('div', { class: 'tiny', style: left <= 3 ? 'color:var(--bad)' : 'color:var(--tx2)' }, left > 0 ? t('days_left', left) : '—'));
+      return h('div', null, fmtDate(u.expire_at), h('div', { class: 'tiny', style: left <= 3 ? 'color:var(--red)' : 'color:var(--tx2)' }, left > 0 ? t('days_left', left) : '—'));
     }
     if (u.hold_days > 0) return h('span', { class: 'small muted' }, t('after_first', u.hold_days));
     return h('span', { class: 'muted' }, '∞');

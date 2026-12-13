@@ -1,4 +1,5 @@
 /* Cathode — OLED black / paper white, dot-matrix display type, red only for trouble. */
+/* bump ?v= here and in index.html if dot.woff2 changes: assets are cached as immutable */
 @font-face{font-family:Dot;src:url(dot.woff2?v=1) format("woff2");font-display:swap}
 :root{
   --bg:#000;--bg2:#000;--card:#000;--card2:#0f0f0f;--ln:#1c1c1c;--ln2:#2c2c2c;
@@ -102,7 +103,9 @@ label.f>small{display:block;color:var(--mut);font-size:11.5px;margin-top:5px}
 .switch i:before{content:"";position:absolute;width:14px;height:14px;left:3px;top:3px;background:var(--mut);border-radius:50%;transition:.2s}
 .switch input:checked+i{background:var(--ac);border-color:var(--ac)}
 .switch input:checked+i:before{transform:translateX(18px);background:var(--acfg)}
-.seg{display:inline-flex;border:1px solid var(--ln2);border-radius:999px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--ln2);border-radius:999px;padding:3px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:none}
 .seg button{border:0;background:transparent;color:var(--tx2);font:inherit;font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer}
 .seg button:hover{color:var(--tx)}
 .seg button.on{background:var(--ac);color:var(--acfg)}
