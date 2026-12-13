@@ -46,6 +46,22 @@ The load generator (wrk, 64 connections, HTTPS) ran on the same machine.
 - **Subscriptions**: base64 for v2rayN/v2rayNG/Hiddify/Happ/v2RayTun/Streisand/sing-box,
   `subscription-userinfo` headers (apps show traffic and expiry), and in a browser —
   a page with a QR code and one-tap import buttons.
+- **Ready-made setups** (Routing page): "Foreign server", "Russia bridge → exit abroad",
+  "Services via exit", "Simple and fast". One click creates the missing inbounds and rules.
+- **Routing rules without JSON**: block ads, torrents, QUIC, the server's local networks;
+  Russian sites direct or blocked; DNS over HTTPS.
+- **Exit servers**: paste vless/vmess/trojan/ss links or a subscription URL, and send all
+  traffic, everything except Russian sites, or only chosen services (AI, YouTube, Netflix,
+  Telegram…) through them. Several exits are balanced by ping with automatic failover; a link
+  xray can't load is left out with the reason shown, the rest keep working.
+- **Third-party subscriptions**: refreshed on a schedule; use their servers as exits and/or
+  add them to your users' subscriptions.
+- **Nodes**: run xray on other servers from the same panel. Users are shared; traffic and
+  online status are counted centrally. A node keeps working with its last config while the
+  panel is down, and user changes reach it without restarting xray.
+- **Telegram bot** for the admin: status, users (search, card, QR, +days/+GB, enable/disable,
+  new keys), new-user wizard, inbounds, nodes, xray restart, backup; notifications when xray or
+  a node goes down, a user runs out, someone fails to log in, plus a daily report.
 - **Dashboard**: CPU, memory, disk, network, xray status, online users, 30-day traffic.
 - **Security**: no default passwords (a random one is generated at install), secret panel path,
   HTTPS (self-signed certificate automatically, or your own), argon2id, brute-force protection
@@ -63,6 +79,10 @@ Screenshots use demo data.
 | Users | User: subscription QR and links |
 | ![Inbounds](docs/screenshots/inbounds.png) | ![Add inbound](docs/screenshots/presets.png) |
 | Inbounds | One-click inbound presets |
+| ![Routing](docs/screenshots/routing.png) | ![Exit servers](docs/screenshots/exits.png) |
+| Ready-made setups and routing rules | Exit servers: all traffic or chosen services |
+| ![Nodes](docs/screenshots/nodes.png) | ![Add node](docs/screenshots/node-add.png) |
+| Nodes | Adding a node: one command and a key |
 | ![New user](docs/screenshots/user-form.png) | ![Settings](docs/screenshots/settings.png) |
 | New user | Settings |
 | ![Light theme](docs/screenshots/dashboard-light.png) | ![Subscription page](docs/screenshots/subscription.png) |
@@ -101,6 +121,28 @@ Options: `--host 1.2.3.4` (your own address/domain), `--port 54321` (panel port)
 Upgrade: put the new binary next to `install.sh` and run it again (settings are kept).
 Uninstall: `bash install.sh --uninstall` (data is kept) or `--uninstall --purge`.
 
+### Adding a node
+
+On the second server, with the same archive:
+
+```bash
+tar xzf pray-*-linux-amd64.tar.gz && cd pray && bash install.sh --node
+```
+
+It installs xray and the `pray-node` service, opens the node's control port and prints a key
+(`pray-node:…`). In the panel: Nodes → Add node → paste the key. Then add inbounds to it
+(Inbounds → Add → Server). The control channel is HTTPS with a token and a certificate pinned
+by the panel; xray's own API stays on localhost. `pray node-key` prints the key again.
+
+### Telegram bot
+
+1. Create a bot with @BotFather and copy its token.
+2. Settings → Telegram bot: paste the token and your numeric Telegram ID (don't know it?
+   message the bot, it replies with your ID), then "Save and send a test".
+3. Send `/menu` to the bot.
+
+If Telegram is blocked where the panel runs, turn on "Reach Telegram through the exit server".
+
 ### Connecting a client
 
 1. Install an app: **Hiddify**, **v2rayNG** (Android), **Happ**, **v2RayTun**, **Streisand** (iOS), **v2rayN** (Windows).
@@ -115,7 +157,8 @@ pray reset-admin   new admin password
 pray set panel_port=54321 panel_path=/secret/   change a setting (then systemctl restart pray)
 pray sni-scan      test Reality camouflage sites from this server
 pray ports         panel and inbound ports
-systemctl restart pray · journalctl -u pray -f
+pray node-key      (on a node) print the key for connecting it to a panel
+systemctl restart pray · journalctl -u pray -f      (on a node: pray-node)
 ```
 
 ## Docker
@@ -149,6 +192,11 @@ Or with Rust installed: `cargo build --release`.
 - Every 10 seconds (configurable): traffic for all users in one request with counter reset,
   online users with IPs, removal of expired/over-limit users, periodic resets.
 - If xray crashes, the panel restarts it from the current database (with increasing backoff).
+- `src/routing.rs` — turns the routing settings and exit servers into xray outbounds, rules,
+  a balancer and DNS; `src/linkparse.rs` checks pasted links before xray sees them.
+- `src/node.rs` / `src/nodes.rs` — the node agent and the panel side: one supervisor task per
+  node with its own lock and timeouts, so a slow or dead node never blocks the panel.
+- `src/tgbot.rs` — the Telegram bot (long polling, plain HTTP client, no SDK).
 - `src/web/` — axum: REST API, subscriptions, embedded static assets (gzip + ETag + immutable cache).
 - `web/` — plain JS/CSS UI, no bundlers.
 
@@ -156,7 +204,11 @@ Data: `/var/lib/pray/pray.db` (SQLite); the generated xray config is `/var/lib/p
 
 ## Current limitations
 
-- Single server (no nodes/multi-server), no Telegram bot.
+- Inbound ports on a node are not opened in its firewall automatically (the installer opens
+  only the node's control port).
+- Nodes get the shared routing rules but not exit servers or the custom JSON (a node can't be
+  chained through an exit yet).
+- The Telegram bot is for admins only; there is no self-service bot for users yet.
 - The prebuilt binary is x86_64 only; for ARM, build from source (`cargo build --release`
   on an ARM machine) or use Docker.
 - Disabling a user blocks new connections; xray does not drop connections that are already open
