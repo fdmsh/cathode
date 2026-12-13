@@ -1,0 +1,345 @@
+//! pRAY — быстрая и лёгкая панель управления Xray.
+
+mod app;
+mod db;
+mod links;
+mod setup;
+mod sys;
+mod util;
+mod web;
+mod xray;
+
+use app::{App, Settings};
+use db::{Db, User};
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+use util::{rand_lower, rand_str, Result};
+
+const HELP: &str = "pRAY — быстрая панель для Xray
+
+Использование: pray [команда] [опции]
+
+Команды:
+  run            запустить панель (по умолчанию). При первом запуске всё настроится само
+  init           первичная настройка (вызывается автоматически при первом run)
+  info           адрес панели, логин и подписка первого пользователя
+  reset-admin    сгенерировать новый пароль администратора
+  set k=v ...    изменить настройку (panel_port, panel_path, server_host, sub_path, panel_tls ...)
+  ports          порты панели и подключений (для firewall)
+  sni-scan [домены...]  проверить домены для маскировки Reality с этого сервера
+  version        версия
+
+Опции:
+  --data DIR       папка данных (по умолчанию /var/lib/pray для root, иначе ./data;
+                   либо переменная PRAY_DATA)
+  --host ADDR      внешний IP/домен сервера (по умолчанию определяется автоматически)
+  --port N         порт панели (по умолчанию случайный)
+  --user NAME      логин администратора (init/reset-admin)
+  --password P     пароль администратора (init/reset-admin; по умолчанию случайный)
+  --xray PATH      путь к бинарнику xray
+  --no-inbound     init без создания подключения по умолчанию
+  --force          init заново (перезаписать настройки панели)
+";
+
+#[derive(Default)]
+struct Opts {
+    cmd: String,
+    rest: Vec<String>,
+    data: Option<String>,
+    host: Option<String>,
+    port: Option<u16>,
+    user: Option<String>,
+    password: Option<String>,
+    xray: Option<String>,
+    no_inbound: bool,
+    force: bool,
+}
+
+fn parse_args() -> Opts {
+    let mut o = Opts::default();
+    let mut it = std::env::args().skip(1);
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--data" | "-d" => o.data = it.next(),
+            "--host" => o.host = it.next(),
+            "--port" => o.port = it.next().and_then(|p| p.parse().ok()),
+            "--user" => o.user = it.next(),
+            "--password" => o.password = it.next(),
+            "--xray" => o.xray = it.next(),
+            "--no-inbound" => o.no_inbound = true,
+            "--force" => o.force = true,
+            "-h" | "--help" => o.cmd = "help".into(),
+            _ if o.cmd.is_empty() && !a.starts_with('-') => o.cmd = a,
+            _ => o.rest.push(a),
+        }
+    }
+    if o.cmd.is_empty() {
+        o.cmd = "run".into();
+    }
+    o
+}
+
+fn data_dir(o: &Opts) -> PathBuf {
+    if let Some(d) = &o.data {
+        return d.into();
+    }
+    if let Ok(d) = std::env::var("PRAY_DATA") {
+        if !d.is_empty() {
+            return d.into();
+        }
+    }
+    if unsafe { libc::geteuid() } == 0 {
+        "/var/lib/pray".into()
+    } else {
+        "./data".into()
+    }
+}
+
+fn open_db(dir: &std::path::Path) -> Result<Db> {
+    std::fs::create_dir_all(dir)?;
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let db = Db::open(&dir.join("pray.db"))?;
+    xray::set_private(&dir.join("pray.db"));
+    Ok(db)
+}
+
+fn print_qr(text: &str) {
+    if let Ok(code) = qrcode::QrCode::with_error_correction_level(text.as_bytes(), qrcode::EcLevel::L) {
+        let s = code
+            .render::<qrcode::render::unicode::Dense1x2>()
+            .dark_color(qrcode::render::unicode::Dense1x2::Light)
+            .light_color(qrcode::render::unicode::Dense1x2::Dark)
+            .quiet_zone(true)
+            .build();
+        println!("{s}");
+    }
+}
+
+fn print_info(db: &Db, password: Option<&str>) {
+    let s = Settings::load(db);
+    let line = "─".repeat(60);
+    println!("\n{line}");
+    println!("  Панель pRAY");
+    println!("{line}");
+    println!("  Адрес:   {}", s.panel_url());
+    println!("  Логин:   {}", s.admin_user);
+    match password {
+        Some(p) => println!("  Пароль:  {p}"),
+        None => println!("  Пароль:  (скрыт; новый — командой `pray reset-admin`)"),
+    }
+    if s.tls_on() && s.panel_tls == "self" {
+        println!("\n  Сертификат самоподписанный: браузер предупредит один раз —");
+        println!("  нажмите «Дополнительно → Перейти на сайт». Трафик при этом зашифрован.");
+    }
+    let first_id = db
+        .conn()
+        .query_row("SELECT id FROM users ORDER BY id LIMIT 1", [], |r| r.get::<_, i64>(0))
+        .ok();
+    let first: Option<User> = first_id.and_then(|id| db.user(id).ok().flatten());
+    if let Some(u) = first {
+        let url = s.sub_url(&u.sub_token);
+        println!("\n  Подписка пользователя «{}»:\n  {url}\n", u.name);
+        println!("  Отсканируйте QR в Hiddify / v2rayNG / Happ / v2RayTun / Streisand:");
+        print_qr(&url);
+    }
+    println!("{line}\n");
+}
+
+async fn init(dir: &std::path::Path, o: &Opts) -> Result<()> {
+    let db = open_db(dir)?;
+    if db.get("initialized").is_some() && !o.force {
+        println!("Панель уже настроена ({}). Для повторной настройки: pray init --force", dir.display());
+        print_info(&db, None);
+        return Ok(());
+    }
+    println!("Первичная настройка pRAY…");
+    let mut s = Settings::default();
+    s.server_host = match &o.host {
+        Some(h) => h.clone(),
+        None => {
+            println!("  • определяю внешний IP…");
+            setup::public_ip().await.unwrap_or_else(|| "127.0.0.1".into())
+        }
+    };
+    let mut taken: HashSet<u16> = db.inbounds()?.iter().map(|i| i.port).collect();
+    s.panel_port = o.port.unwrap_or_else(|| setup::pick_port(&[], &taken));
+    taken.insert(s.panel_port);
+    s.panel_path = format!("/{}/", rand_str(12));
+    s.sub_path = format!("/{}/", rand_lower(8));
+    s.admin_user = o.user.clone().unwrap_or_else(|| "admin".into());
+    if let Some(x) = &o.xray {
+        s.xray_bin = x.clone();
+    }
+    let password = o.password.clone().unwrap_or_else(|| rand_str(16));
+    db.set("admin_hash", &web::api::hash_password(&password))?;
+    db.sessions_clear();
+    s.save(&db)?;
+
+    if db.inbounds()?.is_empty() && !o.no_inbound {
+        println!("  • подбираю сайт для маскировки Reality (проверка TLS 1.3 / HTTP2 с этого сервера)…");
+        let sni = setup::best_sni().await;
+        println!("    выбран: {sni}");
+        let ib = setup::preset("reality", &setup::PresetCtx { sni, taken_ports: taken })
+            .ok_or("preset")?;
+        println!("  • создаю подключение VLESS Reality на порту {}", ib.port);
+        db.insert_inbound(&ib)?;
+    }
+    let has_users: i64 = db.conn().query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+    if has_users == 0 && !o.no_inbound {
+        let all: Vec<i64> = db.inbounds()?.iter().map(|i| i.id).collect();
+        let u = User {
+            name: "user1".into(),
+            uuid: util::uuid(),
+            secret: rand_str(20),
+            sub_token: rand_str(24),
+            enabled: true,
+            inbounds: all,
+            ..Default::default()
+        };
+        db.insert_user(&u)?;
+        println!("  • создан пользователь user1");
+    }
+    db.set("initialized", &util::now().to_string())?;
+    print_info(&db, Some(&password));
+    Ok(())
+}
+
+async fn run(o: &Opts) -> Result<()> {
+    let dir = data_dir(o);
+    {
+        let db = open_db(&dir)?;
+        if db.get("initialized").is_none() {
+            drop(db);
+            init(&dir, o).await?;
+        }
+    }
+    let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
+    let db = open_db(&dir)?;
+    let s = Settings::load(&db);
+    let explicit = o.xray.clone().unwrap_or(s.xray_bin.clone());
+    let (bin, assets) = xray::locate(Some(&explicit)).unwrap_or_else(|| {
+        let p = if explicit.is_empty() { "/usr/local/bin/xray".to_string() } else { explicit.clone() };
+        (PathBuf::from(p), None)
+    });
+    if !bin.is_file() {
+        log!("ВНИМАНИЕ: xray не найден ({}). Установите его или укажите --xray PATH", bin.display());
+    }
+    let api_port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
+    let (x, exit_rx) = xray::Xray::new(bin, assets, &dir, api_port)?;
+    log!("pRAY {} | xray {} ({})", env!("CARGO_PKG_VERSION"), x.version, x.bin.display());
+    let app = Arc::new(App::new(db, dir, x));
+    if let Err(e) = app.apply_all().await {
+        log!("xray не запущен: {e}");
+    }
+    tokio::spawn(app.clone().stats_loop());
+    tokio::spawn(app.clone().watch_exits(exit_rx));
+    tokio::spawn(web::serve(app.clone()));
+
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = term.recv() => {}
+    }
+    log!("остановка…");
+    let _ = app.collect().await;
+    app.xray.stop().await;
+    Ok(())
+}
+
+fn reset_admin(o: &Opts) -> Result<()> {
+    let db = open_db(&data_dir(o))?;
+    let password = o.password.clone().unwrap_or_else(|| rand_str(16));
+    db.set("admin_hash", &web::api::hash_password(&password))?;
+    if let Some(u) = &o.user {
+        db.set("admin_user", u)?;
+    }
+    db.sessions_clear();
+    let s = Settings::load(&db);
+    println!("Логин:  {}\nПароль: {password}\nАдрес:  {}", s.admin_user, s.panel_url());
+    Ok(())
+}
+
+fn set_cmd(o: &Opts) -> Result<()> {
+    let db = open_db(&data_dir(o))?;
+    let mut s = Settings::load(&db);
+    let mut v = serde_json::to_value(&s)?;
+    let mut changed: HashMap<String, String> = HashMap::new();
+    for kv in &o.rest {
+        let Some((k, val)) = kv.split_once('=') else {
+            bail!("ожидается ключ=значение, получено: {kv}");
+        };
+        let Some(cur) = v.get(k) else {
+            bail!("неизвестная настройка: {k}");
+        };
+        v[k] = match cur {
+            serde_json::Value::String(_) => val.into(),
+            _ => serde_json::from_str(val).map_err(|_| util::Error(format!("{k}: неверное значение")))?,
+        };
+        changed.insert(k.into(), val.into());
+    }
+    s = serde_json::from_value(v)?;
+    s.normalize();
+    s.save(&db)?;
+    for (k, v) in changed {
+        println!("{k} = {v}");
+    }
+    println!("Готово. Перезапустите панель: systemctl restart pray");
+    Ok(())
+}
+
+#[tokio::main]
+#[allow(deprecated)]
+async fn main() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let o = parse_args();
+    let res = match o.cmd.as_str() {
+        "run" => run(&o).await,
+        "init" => init(&data_dir(&o), &o).await,
+        "info" => open_db(&data_dir(&o)).map(|db| print_info(&db, None)),
+        "reset-admin" => reset_admin(&o),
+        "ports" => open_db(&data_dir(&o)).and_then(|db| {
+            let s = Settings::load(&db);
+            let mut ports = vec![s.panel_port];
+            ports.extend(db.inbounds()?.iter().filter(|i| i.enabled).map(|i| i.port));
+            println!("{}", ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "));
+            Ok(())
+        }),
+        "set" => set_cmd(&o),
+        "sni-scan" => {
+            let list: Vec<String> = if o.rest.is_empty() {
+                setup::SNI_CANDIDATES.iter().map(|s| s.to_string()).collect()
+            } else {
+                o.rest.clone()
+            };
+            for r in setup::sni_scan(&list).await {
+                println!(
+                    "{} {:<28} {:>5} мс  TLS1.3:{} H2:{} X25519:{} {}",
+                    if r.ok { "✔" } else { "✘" },
+                    r.domain,
+                    r.ms,
+                    r.tls13 as u8,
+                    r.h2 as u8,
+                    r.x25519 as u8,
+                    r.error
+                );
+            }
+            Ok(())
+        }
+        "version" | "-v" | "--version" => {
+            println!("pray {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
+        _ => {
+            print!("{HELP}");
+            Ok(())
+        }
+    };
+    if let Err(e) = res {
+        eprintln!("Ошибка: {e}");
+        std::process::exit(1);
+    }
+}

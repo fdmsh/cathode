@@ -1,0 +1,11 @@
+services:
+  pray:
+    build: .
+    image: pray:latest
+    container_name: pray
+    restart: unless-stopped
+    network_mode: host        # xray должен слушать порты сервера напрямую
+    volumes:
+      - ./data:/data
+    # environment:
+    #   - PRAY_DATA=/data
