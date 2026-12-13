@@ -1,4 +1,4 @@
-//! HTTP(S)-сервер панели: роутинг, авторизация, статика.
+//! Panel HTTP(S) server: routing, auth, static assets.
 
 pub mod api;
 pub mod assets;
@@ -60,7 +60,7 @@ pub fn cookie_value(h: &HeaderMap, name: &str) -> Option<String> {
     None
 }
 
-/// Проверка сессии + защита от CSRF (Origin должен совпадать с Host).
+/// Session check + CSRF protection (Origin must match Host).
 async fn auth(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {
     if req.method() != Method::GET && req.method() != Method::HEAD {
         let h = req.headers();
@@ -126,7 +126,7 @@ pub fn router(app: Arc<App>) -> Router {
     public.merge(protected).fallback(not_found).with_state(app)
 }
 
-/// Загрузка TLS-сертификата панели (самоподписанный создаётся автоматически).
+/// Load the panel TLS certificate (a self-signed one is created automatically).
 async fn tls_config(app: &App) -> crate::util::Result<axum_server::tls_rustls::RustlsConfig> {
     let s = app.settings();
     let (cert, key) = if s.panel_tls == "custom" && !s.tls_cert.is_empty() {
@@ -139,17 +139,17 @@ async fn tls_config(app: &App) -> crate::util::Result<axum_server::tls_rustls::R
             std::fs::write(&c, cp)?;
             std::fs::write(&k, kp)?;
             crate::xray::set_private(&k);
-            log!("создан самоподписанный сертификат панели");
+            log!("created a self-signed panel certificate");
         }
         (c, k)
     };
     axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
         .await
-        .map_err(|e| Error(format!("сертификат панели: {e}")))
+        .map_err(|e| Error(format!("panel certificate: {e}")))
 }
 
-/// Включает TCP_NODELAY: без него ответы в несколько TCP-сегментов ждут ~40 мс
-/// (алгоритм Nagle + отложенный ACK у клиента).
+/// Enables TCP_NODELAY: without it, multi-segment responses stall for ~40 ms
+/// (Nagle's algorithm + delayed ACK on the client).
 #[derive(Clone, Copy)]
 struct NoDelay;
 
@@ -163,7 +163,7 @@ impl<S> axum_server::accept::Accept<tokio::net::TcpStream, S> for NoDelay {
     }
 }
 
-/// Цикл веб-сервера: перезапускается при смене порта/пути/TLS без остановки xray.
+/// Web server loop: restarts on port/path/TLS changes without stopping xray.
 pub async fn serve(app: Arc<App>) {
     loop {
         let s = app.settings();
@@ -179,7 +179,7 @@ pub async fn serve(app: Arc<App>) {
                     tokio::spawn(async move { srv.serve(svc).await })
                 }
                 Err(e) => {
-                    log!("{e}; панель запущена без TLS");
+                    log!("{e}; panel started without TLS");
                     let srv = axum_server::bind(addr).acceptor(NoDelay).handle(handle.clone());
                     tokio::spawn(async move { srv.serve(svc).await })
                 }
@@ -188,10 +188,10 @@ pub async fn serve(app: Arc<App>) {
             let srv = axum_server::bind(addr).acceptor(NoDelay).handle(handle.clone());
             tokio::spawn(async move { srv.serve(svc).await })
         };
-        log!("панель: {} (слушает {addr})", s.panel_url());
+        log!("panel: {} (listening on {addr})", s.panel_url());
         tokio::select! {
             r = task => {
-                log!("веб-сервер остановился: {:?}; повтор через 5 с", r);
+                log!("web server stopped: {:?}; retrying in 5 s", r);
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }
             _ = app.web_restart.notified() => {

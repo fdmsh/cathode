@@ -1,5 +1,5 @@
-# Сборка: docker build -t pray .
-# Запуск: docker compose up -d   (логин и пароль — в `docker logs pray`)
+# Build: docker build -t pray .
+# Run:   docker compose up -d   (login and password are in `docker logs pray`)
 ARG RUST_IMAGE=rust:1-alpine
 FROM ${RUST_IMAGE} AS build
 WORKDIR /src

@@ -1,4 +1,4 @@
-//! Подписки: base64 для клиентов, HTML-страница с QR для браузера.
+//! Subscriptions: base64 for client apps, an HTML page with a QR code for browsers.
 
 use crate::app::App;
 use crate::links;
@@ -47,7 +47,7 @@ pub async fn handler(
             .get(header::ACCEPT_LANGUAGE)
             .and_then(|v| v.to_str().ok())
             .map(|l| l.to_lowercase().starts_with("ru") || l.contains("ru-ru") || l.contains(",ru"))
-            .unwrap_or(true);
+            .unwrap_or(false);
         let html = page(&s.sub_title, &u, &list, &sub_url, n, ru);
         let mut r = html.into_response();
         r.headers_mut()

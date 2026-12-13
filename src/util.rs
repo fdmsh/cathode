@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Простая ошибка-строка: панель показывает её пользователю как есть.
+/// A simple string error: the panel shows it to the user as is.
 #[derive(Debug)]
 pub struct Error(pub String);
 
@@ -63,7 +63,7 @@ pub fn now() -> i64 {
         .unwrap_or(0)
 }
 
-/// Время для логов: 2026-12-13 01:02:03 (UTC)
+/// Log timestamp: 2026-12-13 01:02:03 (UTC)
 pub fn ts() -> String {
     let t = now();
     let (y, m, d) = civil_from_days(t.div_euclid(86400));
@@ -76,7 +76,7 @@ pub fn ts() -> String {
     )
 }
 
-/// Дни с 1970-01-01 -> (год, месяц, день). Алгоритм Говарда Хиннанта.
+/// Days since 1970-01-01 -> (year, month, day). Howard Hinnant's algorithm.
 pub fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719468;
     let era = if z >= 0 { z } else { z - 146096 } / 146097;
@@ -133,7 +133,7 @@ pub fn b64url_decode(s: &str) -> Option<Vec<u8>> {
         .ok()
 }
 
-/// Процентное кодирование для query-параметров и фрагментов ссылок.
+/// Percent-encoding for query parameters and link fragments.
 pub fn pct(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -175,7 +175,7 @@ pub fn human_bytes(b: i64) -> String {
     }
 }
 
-/// Имя пользователя = email в xray. Разрешаем буквы (любые), цифры и _-.@
+/// User name = email in xray. Allows letters (any script), digits and _-.@
 pub fn valid_name(s: &str) -> bool {
     !s.is_empty()
         && s.chars().count() <= 64

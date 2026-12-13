@@ -1,4 +1,4 @@
-//! Клиентские ссылки vless:// vmess:// trojan:// ss:// для любых транспортов.
+//! Client links vless:// vmess:// trojan:// ss:// for any transport.
 
 use crate::app::host_for_url;
 use crate::db::{Inbound, User};
@@ -36,7 +36,7 @@ struct Params {
     net: String,
     sec: String,
     kv: Vec<(&'static str, String)>,
-    // для vmess
+    // for vmess
     host: String,
     path: String,
     sni: String,
@@ -56,7 +56,7 @@ fn stream_params(ib: &Inbound) -> Params {
     if sec.is_empty() {
         sec = "none".into();
     }
-    // ссылка может указывать «внешнюю» безопасность (например, TLS на CDN при plain на сервере)
+    // a link may advertise "outer" security (e.g. TLS at a CDN while the server is plain)
     if !s(ex, &["security"]).is_empty() {
         sec = s(ex, &["security"]).to_string();
     }
@@ -199,7 +199,7 @@ pub fn link_name(ib: &Inbound) -> String {
     }
 }
 
-/// Ссылка для пользователя на конкретное подключение.
+/// A user's link for a specific inbound.
 pub fn link(ib: &Inbound, u: &User, server_host: &str) -> Option<String> {
     let addr = match s(&ib.extra, &["host"]) {
         "" => server_host.to_string(),
@@ -255,7 +255,7 @@ pub fn link(ib: &Inbound, u: &User, server_host: &str) -> Option<String> {
     }
 }
 
-/// Все ссылки пользователя (по включённым подключениям).
+/// All of a user's links (for enabled inbounds).
 pub fn user_links(inbounds: &[Inbound], u: &User, server_host: &str) -> Vec<(String, String)> {
     inbounds
         .iter()

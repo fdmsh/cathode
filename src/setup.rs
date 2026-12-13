@@ -1,4 +1,4 @@
-//! Автонастройка: ключи Reality, подбор SNI, свободные порты, внешний IP, сертификат панели.
+//! Auto-setup: Reality keys, SNI selection, free ports, public IP, panel certificate.
 
 use crate::db::Inbound;
 use crate::util::{b64, b64url, b64url_decode, rand_bytes, rand_hex, rand_lower, Result};
@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-/// Кандидаты для маскировки Reality: крупные сайты с TLS 1.3 + HTTP/2,
-/// которые обычно не заблокированы и не вызывают подозрений.
+/// Reality camouflage candidates: large sites with TLS 1.3 + HTTP/2
+/// that are usually not blocked and don't look suspicious.
 pub const SNI_CANDIDATES: &[&str] = &[
     "www.microsoft.com",
     "www.apple.com",
@@ -34,7 +34,7 @@ pub const SNI_CANDIDATES: &[&str] = &[
 
 // ---------------- Reality ----------------
 
-/// Пара ключей X25519 в формате xray (base64url без паддинга).
+/// X25519 key pair in xray format (base64url, no padding).
 pub fn reality_keys() -> (String, String) {
     let mut k: [u8; 32] = rand_bytes();
     k[0] &= 248;
@@ -52,13 +52,13 @@ pub fn reality_public(private: &str) -> Option<String> {
     Some(b64url(x25519_dalek::PublicKey::from(&secret).as_bytes()))
 }
 
-// ---------------- порты ----------------
+// ---------------- ports ----------------
 
 pub fn port_free(p: u16, busy: &HashSet<u16>, taken: &HashSet<u16>) -> bool {
     p != 0 && !busy.contains(&p) && !taken.contains(&p)
 }
 
-/// Первый свободный из предпочтительных или случайный из 20000..60000.
+/// The first free preferred port, or a random one from 20000..60000.
 pub fn pick_port(preferred: &[u16], taken: &HashSet<u16>) -> u16 {
     let busy = crate::sys::busy_ports();
     for &p in preferred {
@@ -76,7 +76,7 @@ pub fn pick_port(preferred: &[u16], taken: &HashSet<u16>) -> u16 {
     }
 }
 
-// ---------------- пресеты подключений ----------------
+// ---------------- inbound presets ----------------
 
 pub struct PresetCtx {
     pub sni: String,
@@ -105,7 +105,7 @@ fn reality_stream(network: &str, sni: &str, extra_net: serde_json::Value) -> (se
     (s, public)
 }
 
-/// Готовые конфигурации «в один клик». kind: reality | xhttp | ss2022 | trojan-reality
+/// One-click configurations. kind: reality | xhttp | ss2022 | trojan-reality
 pub fn preset(kind: &str, ctx: &PresetCtx) -> Option<Inbound> {
     let sni = if ctx.sni.is_empty() { "www.microsoft.com" } else { ctx.sni.as_str() };
     let mut ib = Inbound { enabled: true, ..Default::default() };
@@ -154,7 +154,7 @@ pub fn preset(kind: &str, ctx: &PresetCtx) -> Option<Inbound> {
     Some(ib)
 }
 
-// ---------------- подбор SNI ----------------
+// ---------------- SNI selection ----------------
 
 #[derive(Serialize, Clone)]
 pub struct SniResult {
@@ -205,16 +205,16 @@ async fn check_sni(domain: String, cfg: Arc<rustls::ClientConfig>) -> SniResult 
                 .unwrap_or(false);
             r.ok = r.tls13 && r.h2 && r.x25519;
             if !r.ok {
-                r.error = "нет TLS 1.3 / HTTP2 / X25519".into();
+                r.error = "no TLS 1.3 / HTTP2 / X25519".into();
             }
         }
         Ok(Err(e)) => r.error = e.to_string(),
-        Err(_) => r.error = "таймаут".into(),
+        Err(_) => r.error = "timeout".into(),
     }
     r
 }
 
-/// Параллельная проверка доменов с сервера; лучшие (быстрые и подходящие) — первыми.
+/// Check domains from the server in parallel; the best (fast and suitable) come first.
 pub async fn sni_scan(domains: &[String]) -> Vec<SniResult> {
     let cfg = tls_client();
     let tasks: Vec<_> = domains.iter().map(|d| tokio::spawn(check_sni(d.clone(), cfg.clone()))).collect();
@@ -238,7 +238,7 @@ pub async fn best_sni() -> String {
         .unwrap_or_else(|| "www.microsoft.com".into())
 }
 
-// ---------------- внешний IP ----------------
+// ---------------- public IP ----------------
 
 async fn http_get_plain(host: &str, path: &str) -> Option<String> {
     let fut = async {
@@ -257,7 +257,7 @@ async fn http_get_plain(host: &str, path: &str) -> Option<String> {
 pub async fn public_ip() -> Option<String> {
     for (h, p) in [("api.ipify.org", "/"), ("ifconfig.me", "/ip"), ("icanhazip.com", "/"), ("ipv4.icanhazip.com", "/")] {
         if let Some(body) = http_get_plain(h, p).await {
-            // ответ может быть в chunked-кодировке — берём последнюю строку, похожую на IP
+            // the response may be chunked — take the last line that looks like an IP
             for line in body.lines().rev() {
                 if let Ok(ip) = line.trim().parse::<IpAddr>() {
                     return Some(ip.to_string());
@@ -265,13 +265,13 @@ pub async fn public_ip() -> Option<String> {
             }
         }
     }
-    // запасной вариант: адрес исходящего интерфейса
+    // fallback: the address of the outgoing interface
     let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("1.1.1.1:80").ok()?;
     Some(s.local_addr().ok()?.ip().to_string())
 }
 
-// ---------------- сертификат панели ----------------
+// ---------------- panel certificate ----------------
 
 pub fn self_signed(host: &str) -> Result<(String, String)> {
     let mut names = vec!["localhost".to_string()];

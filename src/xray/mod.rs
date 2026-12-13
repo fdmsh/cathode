@@ -1,4 +1,4 @@
-//! Запуск и надзор за процессом xray.
+//! Starting and supervising the xray process.
 
 pub mod api;
 pub mod config;
@@ -45,7 +45,7 @@ pub struct Xray {
     exit_tx: mpsc::UnboundedSender<()>,
 }
 
-/// Поиск бинарника xray и папки с geoip.dat/geosite.dat.
+/// Find the xray binary and the directory with geoip.dat/geosite.dat.
 pub fn locate(explicit: Option<&str>) -> Option<(PathBuf, Option<PathBuf>)> {
     let mut cands: Vec<PathBuf> = vec![];
     if let Some(e) = explicit.filter(|s| !s.is_empty()) {
@@ -131,7 +131,7 @@ impl Xray {
         l.push_back(line);
     }
 
-    /// Проверка конфига штатным `xray run -test`.
+    /// Validate a config with the stock `xray run -test`.
     pub async fn test_config(&self, cfg: &Value) -> Result<()> {
         let path = self.config_path.with_extension("test.json");
         tokio::fs::write(&path, serde_json::to_vec_pretty(cfg)?).await?;
@@ -152,10 +152,10 @@ impl Xray {
             .lines()
             .filter(|l| !l.contains("Reading config") && !l.starts_with("Xray ") && !l.contains("unified platform"))
             .collect();
-        bail!("xray отклонил конфиг: {}", msg.join(" ").trim())
+        bail!("xray rejected the config: {}", msg.join(" ").trim())
     }
 
-    /// Проверить конфиг, записать и (пере)запустить xray.
+    /// Validate the config, write it and (re)start xray.
     pub async fn start(&self, cfg: &Value) -> Result<()> {
         self.test_config(cfg).await?;
         let tmp = self.config_path.with_extension("json.tmp");
@@ -176,7 +176,7 @@ impl Xray {
             .stderr(Stdio::piped())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|e| format!("не удалось запустить {}: {e}", self.bin.display()))?;
+            .map_err(|e| format!("failed to start {}: {e}", self.bin.display()))?;
         let pid = child.id().unwrap_or(0);
         if let Some(o) = child.stdout.take() {
             tokio::spawn(Self::read_lines(o, self.logs.clone()));
@@ -200,7 +200,7 @@ impl Xray {
         tokio::spawn(async move {
             tokio::select! {
                 st = child.wait() => {
-                    let msg = format!("xray завершился: {}", st.map(|s| s.to_string()).unwrap_or_else(|e| e.to_string()));
+                    let msg = format!("xray exited: {}", st.map(|s| s.to_string()).unwrap_or_else(|e| e.to_string()));
                     log!("{msg}");
                     Self::push_log(&logs, format!("[pray] {msg}"));
                     {
@@ -209,7 +209,7 @@ impl Xray {
                         s.error = msg;
                     }
                     let _ = exit_tx.send(());
-                    // ждём, пока нас «убьют» при следующем старте, чтобы не потерять done
+                    // wait until the next start kills us, so `done` is not lost
                     let _ = kill_rx.await;
                 }
                 _ = &mut kill_rx => {
@@ -226,15 +226,15 @@ impl Xray {
         *guard = Some(Running { pid, kill_tx, done_rx });
         drop(guard);
 
-        // Если xray упал сразу (например, порт занят) — сообщим об этом.
+        // If xray died right away (e.g. the port is taken), report it.
         for _ in 0..8 {
             tokio::time::sleep(Duration::from_millis(100)).await;
             if !self.status.read().unwrap().running {
                 let tail = self.logs(6).join("\n");
-                bail!("xray не запустился:\n{tail}");
+                bail!("xray failed to start:\n{tail}");
             }
         }
-        log!("xray запущен (pid {pid})");
+        log!("xray started (pid {pid})");
         Ok(())
     }
 
@@ -247,7 +247,7 @@ impl Xray {
     pub async fn stop(&self) {
         if let Some(r) = self.running.lock().await.take() {
             Self::kill(r).await;
-            log!("xray остановлен");
+            log!("xray stopped");
         }
     }
 

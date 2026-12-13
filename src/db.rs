@@ -76,7 +76,7 @@ pub struct Inbound {
     pub stream: Value,
     #[serde(default)]
     pub sniffing: Value,
-    /// Параметры для клиентских ссылок: publicKey, fp, spx, flow, host, port, sni
+    /// Client link parameters: publicKey, fp, spx, flow, host, port, sni
     #[serde(default)]
     pub extra: Value,
     #[serde(default)]
@@ -196,7 +196,7 @@ fn inbound_row(r: &Row) -> rusqlite::Result<Inbound> {
     })
 }
 
-/// SQL-условия статусов (параметр ?1 = now)
+/// SQL conditions for statuses (parameter ?1 = now)
 const ACTIVE_SQL: &str =
     "enabled=1 AND (expire_at=0 OR expire_at>?1) AND (limit_bytes=0 OR up+down<limit_bytes)";
 
@@ -208,7 +208,7 @@ pub struct ListQuery {
     pub limit: i64,
 }
 
-/// Одно соединение на запись + пул соединений на чтение (WAL: читатели не ждут писателя).
+/// One write connection plus a pool of read connections (WAL: readers don't wait for the writer).
 pub struct Db {
     w: Mutex<Connection>,
     r: Vec<Mutex<Connection>>,
@@ -235,12 +235,12 @@ impl Db {
         Ok(Db { w: Mutex::new(c), r, rr: Default::default() })
     }
 
-    /// Соединение на запись (и для редких смешанных операций).
+    /// The write connection (also used for rare mixed operations).
     pub fn conn(&self) -> MutexGuard<'_, Connection> {
         self.w.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Свободное соединение на чтение.
+    /// A free read connection.
     fn read(&self) -> MutexGuard<'_, Connection> {
         for c in &self.r {
             if let Ok(g) = c.try_lock() {
@@ -368,7 +368,7 @@ impl Db {
             .is_some()
     }
 
-    /// Список с фильтром и пагинацией. online — множество имён онлайн (фильтр status=online).
+    /// Filtered, paginated list. `online` tells whether a name is online (for status=online).
     pub fn list_users(&self, q: &ListQuery, online: &dyn Fn(&str) -> bool) -> Result<(i64, Vec<User>)> {
         let n = now();
         let mut wh = vec!["1=1".to_string()];
@@ -396,7 +396,7 @@ impl Db {
         let limit = q.limit.clamp(1, 1000);
         let offset = q.offset.max(0);
         let (total, mut page) = if q.status == "online" {
-            // онлайн знает только память процесса — фильтруем после выборки
+            // only the process memory knows who is online — filter after the query
             let sql = format!("SELECT {USER_COLS} FROM users WHERE {filter} AND ?1=?1 ORDER BY {order}");
             let mut st = c.prepare(&sql)?;
             let mut all: Vec<User> = st
@@ -406,7 +406,7 @@ impl Db {
             let total = all.len() as i64;
             (total, all.into_iter().skip(offset as usize).take(limit as usize).collect::<Vec<_>>())
         } else {
-            // остальное — целиком в SQL: COUNT + LIMIT/OFFSET, без чтения всей таблицы
+            // everything else is done in SQL: COUNT + LIMIT/OFFSET, without reading the whole table
             let total: i64 = c.query_row(
                 &format!("SELECT COUNT(*) FROM users WHERE {filter} AND ?1=?1"),
                 params_from_iter(args.iter()),
@@ -469,7 +469,7 @@ impl Db {
         Ok(())
     }
 
-    /// Все пользователи, которые сейчас должны быть в xray: id -> (user, теги inbound'ов)
+    /// All users that should be in xray right now: id -> (user, inbound ids)
     pub fn active_users_with_inbounds(&self, now: i64) -> Result<Vec<(User, Vec<i64>)>> {
         let c = self.read();
         let mut st = c.prepare_cached(&format!(
@@ -508,7 +508,7 @@ impl Db {
         .unwrap_or((0, 0, 0, 0, 0))
     }
 
-    /// Записывает накопленный трафик одной транзакцией.
+    /// Store accumulated traffic in a single transaction.
     pub fn add_traffic(
         &self,
         users: &[(String, i64, i64)],
@@ -545,7 +545,7 @@ impl Db {
         Ok(())
     }
 
-    /// Периодический сброс трафика. Возвращает id сброшенных пользователей.
+    /// Periodic traffic reset. Returns the ids of the users that were reset.
     pub fn periodic_resets(&self, now: i64) -> Result<Vec<i64>> {
         let c = self.conn();
         let mut st = c.prepare_cached(
@@ -602,7 +602,7 @@ impl Db {
         let _ = self.conn().execute("DELETE FROM sessions", []);
     }
 
-    /// Резервная копия: консистентный снимок базы в файл.
+    /// Backup: a consistent snapshot of the database into a file.
     pub fn backup_to(&self, path: &Path) -> Result<()> {
         let _ = std::fs::remove_file(path);
         self.conn()

@@ -1,4 +1,4 @@
-//! Общее состояние панели: настройки, синхронизация пользователей с xray, сбор статистики.
+//! Shared panel state: settings, user sync with xray, stats collection.
 
 use crate::db::{Db, Inbound, User};
 use crate::sys::Sampler;
@@ -27,10 +27,10 @@ pub struct Settings {
     pub tls_cert: String,
     pub tls_key: String,
     pub admin_user: String,
-    /// Адрес сервера в ссылках (IP или домен)
+    /// Server address used in links (IP or domain)
     pub server_host: String,
     pub sub_path: String,
-    /// Внешний адрес подписок, например https://sub.example.com — если пусто, http(s)://server_host:panel_port
+    /// Public subscription base URL, e.g. https://sub.example.com — if empty, http(s)://server_host:panel_port
     pub sub_base_url: String,
     pub sub_title: String,
     pub sub_update_hours: i64,
@@ -125,7 +125,7 @@ impl Settings {
         self.panel_tls != "off"
     }
 
-    /// Публичный адрес подписки пользователя.
+    /// Public subscription URL of a user.
     pub fn sub_url(&self, token: &str) -> String {
         let base = if !self.sub_base_url.is_empty() {
             self.sub_base_url.clone()
@@ -155,18 +155,18 @@ pub struct App {
     pub data_dir: PathBuf,
     pub xray: Xray,
     pub settings: RwLock<Settings>,
-    /// Пользователи, загруженные сейчас в xray. Этот же мьютекс сериализует все изменения xray.
+    /// Users currently loaded into xray. The same mutex serializes all xray changes.
     pub live: tokio::sync::Mutex<LiveMap>,
-    /// Онлайн: имя -> IP-адреса
+    /// Online users: name -> IP addresses
     pub online: RwLock<HashMap<String, Vec<String>>>,
     pub sys: Mutex<Sampler>,
     pub login_fails: Mutex<HashMap<IpAddr, (u32, i64)>>,
     pub started_at: i64,
-    /// Скорость проксируемого трафика, байт/с
+    /// Proxied traffic speed, bytes/s
     pub speed_up: AtomicI64,
     pub speed_down: AtomicI64,
     pub last_collect: AtomicI64,
-    /// Сигнал перезапуска веб-сервера (смена порта/пути/TLS)
+    /// Web server restart signal (port/path/TLS change)
     pub web_restart: Notify,
 }
 
@@ -223,11 +223,11 @@ impl App {
         Ok(config::build(&inbounds, &users, &o))
     }
 
-    /// Полная пересборка конфига и перезапуск xray (смена inbound'ов, настроек маршрутизации).
+    /// Full config rebuild and xray restart (inbound or routing changes).
     pub async fn apply_all(&self) -> Result<()> {
         let mut live = self.live.lock().await;
         if let Err(e) = self.collect().await {
-            log!("статистика перед перезапуском: {e}");
+            log!("stats before restart: {e}");
         }
         let (cfg, map) = self.build_config()?;
         self.xray.start(&cfg).await?;
@@ -235,8 +235,8 @@ impl App {
         Ok(())
     }
 
-    /// Горячая синхронизация пользователей через API xray, без перезапуска.
-    /// Сравнивает «что должно быть» (база) с «что загружено» и применяет разницу.
+    /// Hot user sync through the xray API, without a restart.
+    /// Diffs what should be loaded (the database) against what is loaded and applies the difference.
     pub async fn sync(&self) -> Result<()> {
         let mut live = self.live.lock().await;
         if !self.xray.status().running {
@@ -263,7 +263,7 @@ impl App {
         let api = &self.xray.api;
         let mut changed = 0usize;
         let res: Result<()> = async {
-            // удаления
+            // removals
             let ids: Vec<i64> = live.keys().copied().collect();
             for id in ids {
                 let lu = live.get(&id).unwrap().clone();
@@ -285,7 +285,7 @@ impl App {
                     live.get_mut(&id).unwrap().tags = left;
                 }
             }
-            // добавления
+            // additions
             for (id, (u, tags)) in &desired {
                 let have: HashSet<String> = live.get(id).map(|l| l.tags.clone()).unwrap_or_default();
                 for tag in tags.difference(&have) {
@@ -307,16 +307,16 @@ impl App {
         .await;
         drop(live);
         if changed > 0 {
-            log!("синхронизация: {changed} изменений применено без перезапуска xray");
+            log!("sync: {changed} changes applied without restarting xray");
         }
         if let Err(e) = res {
-            log!("API xray недоступен ({e}), полная перезагрузка конфига");
+            log!("xray API unavailable ({e}), reloading the full config");
             self.apply_all().await?;
         }
         Ok(())
     }
 
-    /// Снять дельты трафика из xray и записать в базу.
+    /// Pull traffic deltas from xray and store them in the database.
     pub async fn collect(&self) -> Result<()> {
         if !self.xray.status().running {
             return Ok(());
@@ -366,7 +366,7 @@ impl App {
         self.online.read().unwrap().get(name).cloned().unwrap_or_default()
     }
 
-    /// Фоновый цикл: статистика, онлайн, лимиты/сроки, периодический сброс.
+    /// Background loop: stats, online users, limits/expiry, periodic resets.
     pub async fn stats_loop(self: std::sync::Arc<Self>) {
         let mut last_err = String::new();
         loop {
@@ -386,7 +386,7 @@ impl App {
                         *self.online.write().unwrap() = m;
                     }
                     Err(_) => {
-                        // запасной вариант: онлайн = был трафик за последние 2 интервала
+                        // fallback: online = had traffic within the last 2 intervals
                         let t = now() - 2 * iv as i64;
                         let names: HashMap<String, Vec<String>> = self
                             .db
@@ -404,24 +404,24 @@ impl App {
                 self.online.write().unwrap().clear();
             }
             match self.db.periodic_resets(now()) {
-                Ok(ids) if !ids.is_empty() => log!("периодический сброс трафика: {} польз.", ids.len()),
-                Err(e) => log!("сброс трафика: {e}"),
+                Ok(ids) if !ids.is_empty() => log!("periodic traffic reset: {} users", ids.len()),
+                Err(e) => log!("traffic reset: {e}"),
                 _ => {}
             }
-            // истёкшие/превысившие лимит отключаются, продлённые — подключаются
+            // expired/over-limit users are removed, extended ones are added back
             if let Err(e) = self.sync().await {
                 err = e.0;
             }
-            // сразу после перезапуска xray API ещё поднимается — не шумим в логах
+            // right after an xray restart the API is still starting — keep the log quiet
             let fresh = now() - self.xray.status().started_at < 5;
             if !err.is_empty() && err != last_err && !fresh {
-                log!("статистика: {err}");
+                log!("stats: {err}");
             }
             last_err = err;
         }
     }
 
-    /// Автоперезапуск xray при падении (с нарастающей паузой).
+    /// Restart xray automatically after a crash (with increasing backoff).
     pub async fn watch_exits(self: std::sync::Arc<Self>, mut rx: tokio::sync::mpsc::UnboundedReceiver<()>) {
         let mut backoff = 1u64;
         let mut last = 0i64;
@@ -435,9 +435,9 @@ impl App {
             if self.xray.status().running {
                 continue;
             }
-            log!("перезапуск xray после падения");
+            log!("restarting xray after a crash");
             if let Err(e) = self.apply_all().await {
-                log!("не удалось перезапустить xray: {e}");
+                log!("failed to restart xray: {e}");
             }
         }
     }

@@ -1,103 +1,120 @@
-# pRAY — быстрая панель для Xray
+# pRAY — a fast panel for Xray
 
-Лёгкая панель управления [Xray-core](https://github.com/XTLS/Xray-core) в духе 3x-ui / Marzban:
-один статический бинарник на Rust, встроенный веб-интерфейс, автонастройка «из коробки».
+A lightweight management panel for [Xray-core](https://github.com/XTLS/Xray-core) in the spirit of 3x-ui / Marzban:
+one static Rust binary, an embedded web UI, and setup that works out of the box.
 
-## За счёт чего быстро
+![Dashboard](docs/screenshots/dashboard.png)
+
+## What makes it fast
 
 | | |
 |---|---|
-| Язык / веб-движок | Rust, tokio + hyper (axum) — один из самых быстрых HTTP-стеков |
-| Добавить / отключить / продлить пользователя | **без перезапуска xray** — через gRPC API, соединения других пользователей не рвутся |
-| Учёт трафика | одним gRPC-запросом на все счётчики, запись в SQLite одной транзакцией |
-| Веб-интерфейс | ~25 КБ (gzip), без фреймворков, сжат один раз при старте и вшит в бинарник |
-| Установка | один бинарник + xray, без Python/Node/Docker |
-| База | SQLite (WAL), один файл — легко бэкапить |
+| Language / web stack | Rust, tokio + hyper (axum) — one of the fastest HTTP stacks |
+| Add / disable / extend a user | **no xray restart** — done through the gRPC API, other users' connections stay up |
+| Traffic accounting | one gRPC call for all counters, written to SQLite in one transaction |
+| Web UI | ~25 KB gzipped, no frameworks, compressed once at startup and embedded in the binary |
+| Installation | one binary + xray, no Python/Node/Docker required |
+| Database | SQLite (WAL), a single file that is easy to back up |
 
+## Performance
 
-## Производительность
+Release build measured on a low-end box: Intel Celeron N5105 (4 cores, 2 GHz), roughly a budget VPS.
+The load generator (wrk, 64 connections, HTTPS) ran on the same machine.
 
-Замеры релизной сборки на слабом стенде: Intel Celeron N5105 (4 ядра, 2 ГГц), уровень дешёвого VPS.
-Нагрузочный инструмент (wrk, 64 соединения, HTTPS) работал на той же машине.
-
-| Что | Результат |
+| What | Result |
 |---|---|
-| Размер бинарника | 6.5 МБ (статический, без зависимостей), архив для установки — 3.3 МБ |
-| Память панели в простое | ~6.5 МБ |
-| Память панели с 10 000 пользователей | ~15 МБ (после нагрузочного теста до ~22 МБ) |
-| Создание 1000 пользователей одним запросом + горячее добавление в xray | 0.55–1.0 с (22 пачки подряд, до 22 000 пользователей; один раз 11.6 с — причину воспроизвести не удалось), xray не перезапускался |
-| Полная пересборка конфига и перезапуск xray с 10 000 пользователей | 1.2–1.3 с |
-| Список пользователей (страница 50 из 10 000) | ~2.4 мс на запрос |
-| Поиск по 10 000 пользователей | ~9 мс |
-| Статика интерфейса (gzip) | 16–20 тыс. запросов/с |
-| Ссылка подписки | ~7 тыс. запросов/с |
+| Binary size | 6.5 MB (static, no dependencies); install archive 3.3 MB |
+| Panel memory, idle | ~6.5 MB |
+| Panel memory with 10,000 users | ~15 MB (up to ~22 MB after the load test) |
+| Creating 1,000 users in one request + hot-adding them to xray | 0.55–1.0 s (22 batches in a row, up to 22,000 users; one batch took 11.6 s and could not be reproduced); xray was not restarted |
+| Full config rebuild and xray restart with 10,000 users | 1.2–1.3 s |
+| User list (page of 50 out of 10,000) | ~2.4 ms per request |
+| Search across 10,000 users | ~9 ms |
+| UI static assets (gzip) | 16–20k requests/s |
+| Subscription link | ~7k requests/s |
 
-## Возможности
+## Features
 
-- **Автонастройка**: при первом запуске сама определяет внешний IP, выбирает свободные порты,
-  генерирует ключи Reality, **проверяет с вашего сервера**, какой сайт подходит для маскировки
-  (TLS 1.3 + HTTP/2 + X25519), создаёт подключение VLESS Reality и первого пользователя, печатает
-  QR-код подписки прямо в терминал.
-- **Подключения в один клик**: VLESS Reality (Vision), VLESS XHTTP Reality, Trojan Reality,
-  Shadowsocks 2022 и «своя конфигурация» (любой протокол/транспорт через JSON: WS, gRPC, TLS…).
-- **Пользователи**: лимит трафика, срок действия (дата / N дней / «с первого подключения»),
-  автосброс трафика (день/неделя/месяц), онлайн-статус с IP, заметки, массовые действия,
-  массовое создание, перевыпуск ключей.
-- **Подписки**: base64 для v2rayN/v2rayNG/Hiddify/Happ/v2RayTun/Streisand/sing-box,
-  заголовки `subscription-userinfo` (трафик и срок видны в приложении), в браузере —
-  страница с QR-кодом и кнопками импорта в приложения.
-- **Обзор**: CPU, память, диск, сеть, состояние xray, онлайн, трафик за 30 дней.
-- **Безопасность**: нет паролей по умолчанию (случайный пароль при установке), секретный путь
-  панели, HTTPS (самоподписанный сертификат автоматически или свой), argon2id, защита от перебора
-  (5 попыток → пауза 15 минут), CSRF-защита, служба работает **не от root**.
-- **Русский и английский** интерфейс, тёмная и светлая темы, удобно с телефона.
-- Резервная копия базы в один клик, журнал xray, просмотр итогового конфига.
+- **Auto-setup**: on first run it detects the public IP, picks free ports, generates Reality keys,
+  **tests from your server** which site works for camouflage (TLS 1.3 + HTTP/2 + X25519),
+  creates a VLESS Reality inbound and the first user, and prints the subscription QR code right
+  in the terminal.
+- **One-click inbounds**: VLESS Reality (Vision), VLESS XHTTP Reality, Trojan Reality,
+  Shadowsocks 2022, and "custom" (any protocol/transport as JSON: WS, gRPC, TLS…).
+- **Users**: data limit, expiry (date / N days / "from first use"), automatic traffic reset
+  (day/week/month), online status with IPs, notes, bulk actions, bulk creation, key re-issue.
+- **Subscriptions**: base64 for v2rayN/v2rayNG/Hiddify/Happ/v2RayTun/Streisand/sing-box,
+  `subscription-userinfo` headers (apps show traffic and expiry), and in a browser —
+  a page with a QR code and one-tap import buttons.
+- **Dashboard**: CPU, memory, disk, network, xray status, online users, 30-day traffic.
+- **Security**: no default passwords (a random one is generated at install), secret panel path,
+  HTTPS (self-signed certificate automatically, or your own), argon2id, brute-force protection
+  (5 attempts → 15-minute pause), CSRF protection, the service runs **as a non-root user**.
+- English and Russian UI, dark and light themes, works well on a phone.
+- One-click database backup, xray log viewer, view of the generated config.
 
-## Установка на VPS
+## Screenshots
 
-Нужен Linux x86_64 с systemd и права root. Установщик проверен в чистом контейнере Ubuntu 22.04
-(systemd там подменён заглушкой, поэтому запуск через настоящий systemd, BBR и ufw/firewalld
-на живом VPS ещё не проверялись). В скрипте есть поддержка Debian, CentOS/Alma/Rocky/Fedora
-(dnf/yum) и Arch (pacman) — на них установка тоже пока не проверялась.
+Screenshots use demo data.
 
-Скопируйте архив на сервер и запустите установщик:
+| | |
+|---|---|
+| ![Users](docs/screenshots/users.png) | ![User details](docs/screenshots/user.png) |
+| Users | User: subscription QR and links |
+| ![Inbounds](docs/screenshots/inbounds.png) | ![Add inbound](docs/screenshots/presets.png) |
+| Inbounds | One-click inbound presets |
+| ![New user](docs/screenshots/user-form.png) | ![Settings](docs/screenshots/settings.png) |
+| New user | Settings |
+| ![Light theme](docs/screenshots/dashboard-light.png) | ![Subscription page](docs/screenshots/subscription.png) |
+| Light theme | Subscription page in a browser |
+
+<p align="center"><img src="docs/screenshots/mobile.png" width="300" alt="Mobile"></p>
+
+## Installing on a VPS
+
+You need x86_64 Linux with systemd and root access. The installer was tested in a clean
+Ubuntu 22.04 container (with systemd replaced by a stub, so a real systemd start, BBR and
+ufw/firewalld on a live VPS have not been verified yet). The script also supports Debian,
+CentOS/Alma/Rocky/Fedora (dnf/yum) and Arch (pacman), but installation on those has not been tested.
+
+Copy the archive to the server and run the installer:
 
 ```bash
-scp dist/pray-*-linux-amd64.tar.gz root@ВАШ_IP:
-ssh root@ВАШ_IP
+scp dist/pray-*-linux-amd64.tar.gz root@YOUR_IP:
+ssh root@YOUR_IP
 tar xzf pray-*-linux-amd64.tar.gz && cd pray && bash install.sh
 ```
 
-Установщик сам:
-1. скачает актуальный xray-core с GitHub и проверит его контрольную сумму;
-2. создаст системного пользователя `pray` и службу `pray.service`;
-3. включит BBR (ускорение TCP; отключить — `--no-bbr`);
-4. откроет порты в ufw/firewalld, если они включены;
-5. выполнит автонастройку и покажет адрес панели, логин, пароль и QR-код подписки.
+The installer will:
+1. download the latest xray-core from GitHub and verify its checksum;
+2. create the `pray` system user and the `pray.service` unit;
+3. enable BBR (faster TCP; skip with `--no-bbr`);
+4. open the ports in ufw/firewalld if they are active;
+5. run auto-setup and print the panel URL, login, password and the subscription QR code.
 
-Дальше — откройте адрес панели в браузере. Сертификат самоподписанный, поэтому браузер один раз
-предупредит: «Дополнительно → Перейти на сайт» (соединение при этом зашифровано).
+Then open the panel URL in a browser. The certificate is self-signed, so the browser will warn
+you once: "Advanced → Proceed" (the connection is still encrypted).
 
-Опции: `--host 1.2.3.4` (свой адрес/домен), `--port 54321` (порт панели),
-`--xray-version v26.11.9`, `--xray-zip FILE` (без доступа к GitHub), `--no-firewall`.
+Options: `--host 1.2.3.4` (your own address/domain), `--port 54321` (panel port),
+`--xray-version v26.11.9`, `--xray-zip FILE` (no GitHub access), `--no-firewall`.
 
-Обновление — положите новый бинарник рядом и снова запустите `install.sh` (настройки сохраняются).
-Удаление — `bash install.sh --uninstall` (данные остаются) или `--uninstall --purge`.
+Upgrade: put the new binary next to `install.sh` and run it again (settings are kept).
+Uninstall: `bash install.sh --uninstall` (data is kept) or `--uninstall --purge`.
 
-### Как подключиться клиенту
+### Connecting a client
 
-1. Установите приложение: **Hiddify**, **v2rayNG** (Android), **Happ**, **v2RayTun**, **Streisand** (iOS), **v2rayN** (Windows).
-2. В панели: «Пользователи» → нажмите на пользователя → отсканируйте QR-код подписки.
-3. Нажмите «Подключиться».
+1. Install an app: **Hiddify**, **v2rayNG** (Android), **Happ**, **v2RayTun**, **Streisand** (iOS), **v2rayN** (Windows).
+2. In the panel: Users → click a user → scan the subscription QR code.
+3. Tap Connect.
 
-## Команды
+## Commands
 
 ```
-pray info          адрес панели, логин и подписка первого пользователя
-pray reset-admin   новый пароль администратора
-pray set panel_port=54321 panel_path=/secret/   изменить настройку (затем systemctl restart pray)
-pray sni-scan      проверить сайты для маскировки Reality с этого сервера
-pray ports         порты панели и подключений
+pray info          panel URL, login and the first user's subscription
+pray reset-admin   new admin password
+pray set panel_port=54321 panel_path=/secret/   change a setting (then systemctl restart pray)
+pray sni-scan      test Reality camouflage sites from this server
+pray ports         panel and inbound ports
 systemctl restart pray · journalctl -u pray -f
 ```
 
@@ -105,43 +122,43 @@ systemctl restart pray · journalctl -u pray -f
 
 ```bash
 docker compose up -d --build
-docker logs pray          # адрес, логин и пароль
+docker logs pray          # URL, login and password
 ```
 
-Используется `network_mode: host`, данные — в `./data`.
+It uses `network_mode: host`; data is stored in `./data`.
 
-## Сборка из исходников
+## Building from source
 
-Нужен только Docker (Rust ставить не обязательно):
+Only Docker is needed (no Rust install required):
 
 ```bash
-./build.sh release        # → dist/pray (статический musl-бинарник x86_64)
-./build.sh dev            # отладочная сборка → dist/pray-dev
+./build.sh release        # → dist/pray (static musl x86_64 binary) and the install archive
+./build.sh dev            # debug build → dist/pray-dev
 ```
 
-Или с установленным Rust: `cargo build --release`.
+Or with Rust installed: `cargo build --release`.
 
-## Как это устроено
+## How it works
 
-- `src/xray/api.rs` — gRPC-клиент к API xray (HandlerService/StatsService); protobuf-сообщения
-  описаны вручную по `.proto` из Xray-core, поэтому `protoc` для сборки не нужен.
-- `src/app.rs` — база данных — единственный источник истины. Изменения пользователей
-  применяются «горячо»: панель сравнивает, кто должен быть в xray, с тем, кто там сейчас,
-  и добавляет/удаляет разницу через API. Изменение подключений (порт, протокол, Reality) —
-  проверка конфига `xray run -test` и перезапуск; при ошибке изменения откатываются.
-- Каждые 10 секунд (настраивается): трафик всех пользователей одним запросом с обнулением
-  счётчиков, онлайн с IP, отключение истёкших/превысивших лимит, периодический сброс.
-- Если xray упал — панель перезапустит его из актуальной базы (с нарастающей паузой).
-- `src/web/` — axum: REST API, подписки, встроенная статика (gzip + ETag + immutable-кэш).
-- `web/` — интерфейс на чистом JS/CSS без сборщиков.
+- `src/xray/api.rs` — gRPC client for the xray API (HandlerService/StatsService); the protobuf
+  messages are written by hand from Xray-core's `.proto` files, so `protoc` is not needed to build.
+- `src/app.rs` — the database is the single source of truth. User changes are applied hot:
+  the panel compares who should be in xray with who is there now and adds/removes the
+  difference through the API. Inbound changes (port, protocol, Reality) go through
+  `xray run -test` and a restart; on error the change is rolled back.
+- Every 10 seconds (configurable): traffic for all users in one request with counter reset,
+  online users with IPs, removal of expired/over-limit users, periodic resets.
+- If xray crashes, the panel restarts it from the current database (with increasing backoff).
+- `src/web/` — axum: REST API, subscriptions, embedded static assets (gzip + ETag + immutable cache).
+- `web/` — plain JS/CSS UI, no bundlers.
 
-Данные: `/var/lib/pray/pray.db` (SQLite), сгенерированный конфиг xray — `/var/lib/pray/xray.json`.
+Data: `/var/lib/pray/pray.db` (SQLite); the generated xray config is `/var/lib/pray/xray.json`.
 
-## Ограничения текущей версии
+## Current limitations
 
-- Один сервер (без нод/мультисерверности), нет Telegram-бота.
-- Готовый бинарник собран для x86_64; для ARM соберите из исходников (`cargo build --release`
-  на ARM-машине) или через Docker.
-- Отключение пользователя блокирует новые подключения; уже открытые соединения xray не разрывает
-  (так же, как в других панелях).
-- Сертификаты Let's Encrypt панель пока не выпускает сама — можно указать свои файлы сертификата.
+- Single server (no nodes/multi-server), no Telegram bot.
+- The prebuilt binary is x86_64 only; for ARM, build from source (`cargo build --release`
+  on an ARM machine) or use Docker.
+- Disabling a user blocks new connections; xray does not drop connections that are already open
+  (same as other panels).
+- The panel does not issue Let's Encrypt certificates yet — you can point it at your own certificate files.

@@ -1,4 +1,4 @@
-//! Встроенный в бинарник веб-интерфейс: сжимается один раз при старте, отдаётся с ETag.
+//! Web UI embedded in the binary: compressed once at startup, served with an ETag.
 
 use crate::app::App;
 use axum::extract::{Path, State};
@@ -96,7 +96,7 @@ pub async fn file(Path(name): Path<String>, h: HeaderMap) -> Response {
         (header::CACHE_CONTROL, "public, max-age=31536000, immutable".to_string()),
         (header::VARY, "Accept-Encoding".to_string()),
     ];
-    // данные живут всё время работы процесса — отдаём без копирования
+    // the data lives for the whole process lifetime — serve it without copying
     if accepts_gzip(&h) {
         let mut r = (common, Body::from(a.gz.as_slice())).into_response();
         r.headers_mut().insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));

@@ -1,4 +1,4 @@
-//! REST API панели.
+//! Panel REST API.
 
 use super::{bad, cookie_value, token_hash, ApiErr, ApiResult, COOKIE};
 use crate::app::{App, Settings};
@@ -20,7 +20,7 @@ use std::time::Duration;
 
 type St = State<Arc<App>>;
 
-// ================= пароли =================
+// ================= passwords =================
 
 pub fn hash_password(p: &str) -> String {
     use argon2::password_hash::{rand_core::OsRng, PasswordHasher, SaltString};
@@ -42,7 +42,7 @@ async fn verify_async(p: String, hash: String) -> bool {
     tokio::task::spawn_blocking(move || verify_password(&p, &hash)).await.unwrap_or(false)
 }
 
-// ================= вход =================
+// ================= login =================
 
 #[derive(Deserialize)]
 pub struct LoginReq {
@@ -56,7 +56,7 @@ pub async fn login(State(app): St, ConnectInfo(addr): ConnectInfo<SocketAddr>, J
         let f = app.login_fails.lock().unwrap();
         if let Some((n, t)) = f.get(&ip) {
             if *n >= 5 && now() - t < 900 {
-                return ApiErr(StatusCode::TOO_MANY_REQUESTS, "Слишком много попыток. Подождите 15 минут.".into())
+                return ApiErr(StatusCode::TOO_MANY_REQUESTS, "Too many attempts. Please wait 15 minutes.".into())
                     .into_response();
             }
         }
@@ -74,9 +74,9 @@ pub async fn login(State(app): St, ConnectInfo(addr): ConnectInfo<SocketAddr>, J
             e.0 += 1;
             e.1 = now();
         }
-        log!("неудачный вход с {ip}");
+        log!("failed login from {ip}");
         tokio::time::sleep(Duration::from_millis(400)).await;
-        return ApiErr(StatusCode::UNAUTHORIZED, "Неверный логин или пароль".into()).into_response();
+        return ApiErr(StatusCode::UNAUTHORIZED, "Invalid login or password".into()).into_response();
     }
     app.login_fails.lock().unwrap().remove(&ip);
     let token = rand_str(40);
@@ -117,10 +117,10 @@ pub struct PasswordReq {
 pub async fn password(State(app): St, Json(r): Json<PasswordReq>) -> ApiResult<Json<Value>> {
     let hash = app.db.get("admin_hash").unwrap_or_default();
     if !verify_async(r.old, hash).await {
-        return Err(bad("Текущий пароль неверен"));
+        return Err(bad("Current password is incorrect"));
     }
     if r.new.chars().count() < 8 {
-        return Err(bad("Новый пароль должен быть не короче 8 символов"));
+        return Err(bad("New password must be at least 8 characters long"));
     }
     let h = tokio::task::spawn_blocking(move || hash_password(&r.new)).await.unwrap_or_default();
     app.db.set("admin_hash", &h)?;
@@ -135,7 +135,7 @@ pub async fn password(State(app): St, Json(r): Json<PasswordReq>) -> ApiResult<J
     Ok(Json(json!({"ok": true})))
 }
 
-// ================= статус =================
+// ================= status =================
 
 pub async fn status(State(app): St) -> Json<Value> {
     let sys = app.sys.lock().unwrap().sample();
@@ -169,7 +169,7 @@ pub async fn status(State(app): St) -> Json<Value> {
     }))
 }
 
-// ================= подключения (inbounds) =================
+// ================= inbounds =================
 
 pub async fn inbounds_list(State(app): St) -> ApiResult<Json<Value>> {
     let counts = app.db.inbound_user_counts();
@@ -196,14 +196,14 @@ const SS_METHODS: &[&str] = &[
     "xchacha20-poly1305",
 ];
 
-/// Проверка и нормализация inbound'а перед сохранением.
+/// Validate and normalize an inbound before saving.
 fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
     ib.protocol = ib.protocol.trim().to_lowercase();
     if !PROTOCOLS.contains(&ib.protocol.as_str()) {
-        bail!("Неподдерживаемый протокол: {}", ib.protocol);
+        bail!("Unsupported protocol: {}", ib.protocol);
     }
     if ib.port == 0 {
-        bail!("Укажите порт");
+        bail!("Port is required");
     }
     ib.remark = ib.remark.trim().to_string();
     ib.tag = ib.tag.trim().to_string();
@@ -211,7 +211,7 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
         ib.tag = format!("{}-{}", ib.protocol, ib.port);
     }
     if !ib.tag.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) || ib.tag == "api" {
-        bail!("Тег может содержать только латиницу, цифры и -_.");
+        bail!("Tag may contain only Latin letters, digits and -_.");
     }
     for v in [&mut ib.settings, &mut ib.stream, &mut ib.sniffing, &mut ib.extra] {
         if !v.is_object() {
@@ -220,7 +220,7 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
     }
     let s = app.settings();
     if ib.port == s.panel_port && (ib.listen.is_empty() || ib.listen == "0.0.0.0" || ib.listen == "::") {
-        bail!("Порт {} занят самой панелью", ib.port);
+        bail!("Port {} is used by the panel itself", ib.port);
     }
     let all = app.db.inbounds()?;
     for o in &all {
@@ -228,23 +228,23 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
             continue;
         }
         if o.tag == ib.tag {
-            bail!("Тег «{}» уже используется", ib.tag);
+            bail!("Tag \"{}\" is already in use", ib.tag);
         }
         if o.port == ib.port && o.listen == ib.listen {
-            bail!("Порт {} уже используется подключением «{}»", ib.port, links::link_name(o));
+            bail!("Port {} is already used by inbound \"{}\"", ib.port, links::link_name(o));
         }
     }
-    // порт не должен быть занят другими программами (свои порты xray не считаем)
+    // the port must not be taken by other programs (our own xray ports don't count)
     let ours: HashSet<u16> = all.iter().filter(|o| o.enabled).map(|o| o.port).collect();
     if ib.enabled && !ours.contains(&ib.port) && crate::sys::busy_ports().contains(&ib.port) {
-        bail!("Порт {} уже занят другой программой на сервере", ib.port);
+        bail!("Port {} is already taken by another program on the server", ib.port);
     }
-    // протокол-специфичное
+    // protocol-specific checks
     if ib.protocol == "shadowsocks" {
         let m = ib.ss_method().to_string();
         let m = if m.is_empty() { "2022-blake3-aes-128-gcm".to_string() } else { m };
         if !SS_METHODS.contains(&m.as_str()) {
-            bail!("Метод Shadowsocks не поддерживается: {m}");
+            bail!("Unsupported Shadowsocks method: {m}");
         }
         ib.settings["method"] = m.clone().into();
         if crate::xray::config::is_ss2022(&m) {
@@ -282,7 +282,7 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
         };
         let names = rs.get("serverNames").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
         if names == 0 {
-            bail!("Для Reality укажите SNI (домен для маскировки)");
+            bail!("Reality needs an SNI (camouflage domain)");
         }
         if rs.get("target").is_none() && rs.get("dest").is_none() {
             let sni = rs["serverNames"][0].as_str().unwrap_or("").to_string();
@@ -293,7 +293,7 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
         }
         ib.extra["publicKey"] = public.into();
     }
-    // Vision работает только поверх raw/tcp с TLS или Reality
+    // Vision works only over raw/tcp with TLS or Reality
     if ib.protocol == "vless" {
         let flow = ib.flow().to_string();
         if !flow.is_empty() && !((net == "raw" || net == "tcp") && (sec == "tls" || sec == "reality")) {
@@ -303,12 +303,12 @@ fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// Применить изменение inbound'ов: при ошибке xray вернуть прежнее состояние.
+/// Apply an inbound change; if xray rejects it, restore the previous state.
 async fn apply_or_rollback<F: FnOnce(&App)>(app: &App, rollback: F) -> ApiResult<()> {
     if let Err(e) = app.apply_all().await {
         rollback(app);
         if let Err(e2) = app.apply_all().await {
-            log!("откат тоже не применился: {e2}");
+            log!("rollback failed too: {e2}");
         }
         return Err(e.into());
     }
@@ -318,7 +318,7 @@ async fn apply_or_rollback<F: FnOnce(&App)>(app: &App, rollback: F) -> ApiResult
 pub async fn inbound_create(State(app): St, Json(mut ib): Json<Inbound>) -> ApiResult<Json<Value>> {
     normalize_inbound(&app, &mut ib, 0)?;
     let id = app.db.insert_inbound(&ib)?;
-    // новое подключение сразу выдаём всем пользователям (если не сказано иное)
+    // a new inbound is given to all users right away (unless told otherwise)
     let attach = ib.extra.get("attach_all").and_then(Value::as_bool).unwrap_or(true);
     if attach {
         app.db.conn().execute(
@@ -330,12 +330,12 @@ pub async fn inbound_create(State(app): St, Json(mut ib): Json<Inbound>) -> ApiR
         let _ = a.db.delete_inbound(id);
     })
     .await?;
-    log!("создано подключение {} ({}:{})", ib.tag, ib.protocol, ib.port);
+    log!("created inbound {} ({}:{})", ib.tag, ib.protocol, ib.port);
     Ok(Json(json!({"ok": true, "id": id})))
 }
 
 pub async fn inbound_update(State(app): St, Path(id): Path<i64>, Json(mut ib): Json<Inbound>) -> ApiResult<Json<Value>> {
-    let old = app.db.inbound(id)?.ok_or_else(|| bad("Подключение не найдено"))?;
+    let old = app.db.inbound(id)?.ok_or_else(|| bad("Inbound not found"))?;
     ib.id = id;
     normalize_inbound(&app, &mut ib, id)?;
     app.db.update_inbound(&ib)?;
@@ -364,7 +364,7 @@ pub async fn preset(State(app): St, Path(kind): Path<String>, Query(q): Query<Pr
     let needs_sni = kind != "ss2022";
     let sni = if !q.sni.is_empty() || !needs_sni { q.sni } else { setup::best_sni().await };
     let ib = setup::preset(&kind, &setup::PresetCtx { sni, taken_ports: taken })
-        .ok_or_else(|| bad("Неизвестный шаблон"))?;
+        .ok_or_else(|| bad("Unknown preset"))?;
     Ok(Json(serde_json::to_value(ib).unwrap()))
 }
 
@@ -393,7 +393,7 @@ pub async fn reality_keys() -> Json<Value> {
     Json(json!({"privateKey": pr, "publicKey": pu, "shortId": crate::util::rand_hex(8)}))
 }
 
-// ================= пользователи =================
+// ================= users =================
 
 #[derive(Deserialize)]
 pub struct UsersQ {
@@ -438,7 +438,7 @@ pub async fn users_list(State(app): St, Query(q): Query<UsersQ>) -> ApiResult<Js
 }
 
 pub async fn user_get(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let u = app.db.user(id)?.ok_or_else(|| bad("Пользователь не найден"))?;
+    let u = app.db.user(id)?.ok_or_else(|| bad("User not found"))?;
     let s = app.settings();
     let inbounds = app.db.inbounds()?;
     let mut v = user_json(&app, &s, &u, now());
@@ -461,7 +461,7 @@ pub struct UserIn {
     reset_days: i64,
     note: String,
     inbounds: Option<Vec<i64>>,
-    /// Массовое создание: count пользователей с префиксом prefix
+    /// Bulk creation: `count` users named with `prefix`
     count: i64,
     prefix: String,
 }
@@ -471,7 +471,7 @@ fn apply_user_fields(u: &mut User, r: &UserIn, all_inbounds: &[i64]) -> Result<(
         u.enabled = e;
     }
     if r.limit_bytes < 0 || r.expire_at < 0 || r.hold_days < 0 || r.reset_days < 0 {
-        bail!("Отрицательные значения недопустимы");
+        bail!("Negative values are not allowed");
     }
     u.limit_bytes = r.limit_bytes;
     let reset_changed = u.reset_days != r.reset_days;
@@ -516,10 +516,10 @@ pub async fn user_create(State(app): St, Json(r): Json<UserIn>) -> ApiResult<Jso
     let mut ids = vec![];
     for name in names {
         if !valid_name(&name) {
-            return Err(bad("Имя: буквы, цифры и символы _ - . @ (до 64 символов)"));
+            return Err(bad("Name: letters, digits and _ - . @ (up to 64 characters)"));
         }
         if app.db.name_exists(&name, 0) {
-            return Err(bad(format!("Пользователь «{name}» уже существует")));
+            return Err(bad(format!("User \"{name}\" already exists")));
         }
         let mut u = User {
             name,
@@ -537,15 +537,15 @@ pub async fn user_create(State(app): St, Json(r): Json<UserIn>) -> ApiResult<Jso
 }
 
 pub async fn user_update(State(app): St, Path(id): Path<i64>, Json(r): Json<UserIn>) -> ApiResult<Json<Value>> {
-    let mut u = app.db.user(id)?.ok_or_else(|| bad("Пользователь не найден"))?;
+    let mut u = app.db.user(id)?.ok_or_else(|| bad("User not found"))?;
     let all: Vec<i64> = app.db.inbounds()?.iter().map(|i| i.id).collect();
     let name = r.name.trim();
     if !name.is_empty() && name != u.name {
         if !valid_name(name) {
-            return Err(bad("Имя: буквы, цифры и символы _ - . @ (до 64 символов)"));
+            return Err(bad("Name: letters, digits and _ - . @ (up to 64 characters)"));
         }
         if app.db.name_exists(name, id) {
-            return Err(bad(format!("Пользователь «{name}» уже существует")));
+            return Err(bad(format!("User \"{name}\" already exists")));
         }
         u.name = name.to_string();
     }
@@ -562,7 +562,7 @@ pub async fn user_delete(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<
 }
 
 pub async fn user_reset(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let mut u = app.db.user(id)?.ok_or_else(|| bad("Пользователь не найден"))?;
+    let mut u = app.db.user(id)?.ok_or_else(|| bad("User not found"))?;
     u.up = 0;
     u.down = 0;
     app.db.update_user(&u)?;
@@ -570,9 +570,9 @@ pub async fn user_reset(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<V
     Ok(Json(json!({"ok": true})))
 }
 
-/// Перевыпуск ключей: старые ссылки и подписка перестают работать.
+/// Re-issue keys: old links and the old subscription stop working.
 pub async fn user_revoke(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let mut u = app.db.user(id)?.ok_or_else(|| bad("Пользователь не найден"))?;
+    let mut u = app.db.user(id)?.ok_or_else(|| bad("User not found"))?;
     u.uuid = uuid();
     u.secret = rand_str(20);
     u.sub_token = rand_str(24);
@@ -609,7 +609,7 @@ pub async fn users_bulk(State(app): St, Json(r): Json<BulkReq>) -> ApiResult<Jso
                 let base = if u.expire_at > now() { u.expire_at } else { now() };
                 u.expire_at = base + r.days.max(1) * 86400;
             }
-            _ => return Err(bad("Неизвестное действие")),
+            _ => return Err(bad("Unknown action")),
         }
         app.db.update_user(&u)?;
         n += 1;
@@ -641,11 +641,11 @@ pub async fn qr(Query(q): Query<QrQ>) -> Response {
     match qr_svg(&q.text) {
         Some(svg) => ([(header::CONTENT_TYPE, "image/svg+xml"), (header::CACHE_CONTROL, "private, max-age=3600")], svg)
             .into_response(),
-        None => bad("Слишком длинный текст для QR").into_response(),
+        None => bad("Text is too long for a QR code").into_response(),
     }
 }
 
-// ================= настройки =================
+// ================= settings =================
 
 pub async fn settings_get(State(app): St) -> Json<Value> {
     let s = app.settings();
@@ -665,46 +665,46 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
     let old = app.settings();
     ns.normalize();
     if !valid_path(&ns.panel_path) || !valid_path(&ns.sub_path) {
-        return Err(bad("Пути могут содержать только латиницу, цифры, - и _"));
+        return Err(bad("Paths may contain only Latin letters, digits, - and _"));
     }
     if ns.panel_path == ns.sub_path {
-        return Err(bad("Путь панели и путь подписок должны различаться"));
+        return Err(bad("Panel path and subscription path must differ"));
     }
     if ns.sub_path.starts_with(&ns.panel_path) && ns.panel_path != "/" {
-        return Err(bad("Путь подписок не должен находиться внутри пути панели"));
+        return Err(bad("Subscription path must not be inside the panel path"));
     }
     if ns.panel_port == 0 {
-        return Err(bad("Некорректный порт панели"));
+        return Err(bad("Invalid panel port"));
     }
     if ns.panel_port != old.panel_port {
         if crate::sys::busy_ports().contains(&ns.panel_port) {
-            return Err(bad(format!("Порт {} уже занят", ns.panel_port)));
+            return Err(bad(format!("Port {} is already taken", ns.panel_port)));
         }
         if app.db.inbounds()?.iter().any(|i| i.port == ns.panel_port) {
-            return Err(bad(format!("Порт {} используется подключением", ns.panel_port)));
+            return Err(bad(format!("Port {} is used by an inbound", ns.panel_port)));
         }
     }
     if ns.panel_tls == "custom" && (!std::path::Path::new(&ns.tls_cert).is_file() || !std::path::Path::new(&ns.tls_key).is_file()) {
-        return Err(bad("Файлы сертификата/ключа не найдены"));
+        return Err(bad("Certificate/key files not found"));
     }
     if ns.panel_tls == "custom" {
-        // проверяем заранее: нечитаемый сертификат иначе оставит панель без HTTPS
+        // check up front: an unreadable certificate would otherwise leave the panel without HTTPS
         axum_server::tls_rustls::RustlsConfig::from_pem_file(&ns.tls_cert, &ns.tls_key)
             .await
-            .map_err(|e| bad(format!("Сертификат не подходит или нет прав на чтение: {e}")))?;
+            .map_err(|e| bad(format!("Certificate is invalid or not readable: {e}")))?;
     }
     for (name, t) in [("outbounds", &ns.custom_outbounds), ("rules", &ns.custom_rules)] {
         if !t.trim().is_empty() {
             let v: Value = serde_json::from_str(t).map_err(|e| bad(format!("custom {name}: {e}")))?;
             if !v.is_array() {
-                return Err(bad(format!("custom {name}: нужен JSON-массив [...]")));
+                return Err(bad(format!("custom {name}: a JSON array [...] is required")));
             }
         }
     }
     if !["debug", "info", "warning", "error", "none"].contains(&ns.xray_loglevel.as_str()) {
         ns.xray_loglevel = "warning".into();
     }
-    // admin_user и xray_bin меняются отдельно
+    // admin_user and xray_bin are changed separately
     ns.admin_user = old.admin_user.clone();
     ns.xray_bin = old.xray_bin.clone();
 
@@ -731,7 +731,7 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
     }
     ns.save(&app.db)?;
     if ns.server_host != old.server_host && ns.panel_tls == "self" {
-        // самоподписанный сертификат перевыпустится под новый адрес
+        // the self-signed certificate is re-issued for the new address
         let _ = std::fs::remove_file(app.data_dir.join("panel.crt"));
         let _ = std::fs::remove_file(app.data_dir.join("panel.key"));
     }

@@ -1,4 +1,4 @@
-//! Сборка полного конфига xray из базы.
+//! Building the full xray config from the database.
 
 use super::api::Account;
 use crate::db::{Inbound, User};
@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 
-/// Пользователь, загруженный в xray: email + теги inbound'ов + отпечаток учётных данных.
+/// A user loaded into xray: email + inbound tags + credential fingerprint.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LiveUser {
     pub name: String,
@@ -32,7 +32,7 @@ pub fn ss2022_key_len(method: &str) -> usize {
     }
 }
 
-/// Ключ пользователя для Shadowsocks 2022 выводится из его секрета.
+/// A user's Shadowsocks 2022 key is derived from their secret.
 pub fn ss2022_user_key(secret: &str, method: &str) -> String {
     let h = Sha256::digest(format!("pray-ss2022:{secret}").as_bytes());
     crate::util::b64(&h[..ss2022_key_len(method)])
@@ -70,7 +70,7 @@ pub fn client_json(ib: &Inbound, u: &User) -> Value {
     }
 }
 
-/// Аккаунт для горячего добавления через API. `buf` держит производный ключ SS2022.
+/// Account for hot-adding through the API. `buf` holds the derived SS2022 key.
 pub fn account<'a>(ib: &'a Inbound, u: &'a User, buf: &'a mut String) -> Account<'a> {
     match ib.protocol.as_str() {
         "vless" => Account::Vless { id: &u.uuid, flow: ib.flow() },
@@ -129,7 +129,7 @@ pub fn inbound_json(ib: &Inbound, clients: Vec<Value>) -> Value {
     o
 }
 
-/// Полный конфиг + карта загруженных пользователей.
+/// Full config + map of loaded users.
 pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Value, LiveMap) {
     let enabled: Vec<&Inbound> = inbounds.iter().filter(|i| i.enabled).collect();
     let by_id: HashMap<i64, &Inbound> = enabled.iter().map(|i| (i.id, *i)).collect();
@@ -158,7 +158,7 @@ pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Val
         json!({"tag": "block", "protocol": "blackhole"}),
     ];
     if let Some(arr) = o.custom_outbounds.as_array() {
-        // свои outbound'ы: если тег совпадает с direct/block — заменяем
+        // custom outbounds: a tag equal to direct/block replaces the built-in one
         for ob in arr {
             let tag = ob.get("tag").and_then(Value::as_str).unwrap_or("");
             if let Some(pos) = outbounds.iter().position(|x| x["tag"] == tag) {

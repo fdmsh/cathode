@@ -1,4 +1,4 @@
-//! Системные метрики напрямую из /proc — без внешних зависимостей.
+//! System metrics straight from /proc, with no external dependencies.
 
 use serde::Serialize;
 use std::time::Instant;
@@ -86,7 +86,7 @@ impl Sampler {
         i.net_tx = net.1;
         i.net_rx_speed = (net.0.saturating_sub(self.net.0) as f64 / el) as u64;
         i.net_tx_speed = (net.1.saturating_sub(self.net.1) as f64 / el) as u64;
-        // не обновляем базу чаще раза в секунду, чтобы скорость не «прыгала»
+        // don't update the baseline more than once a second, so the speed doesn't jump around
         if el >= 1.0 {
             self.cpu = cpu;
             self.net = net;
@@ -135,7 +135,7 @@ impl Sampler {
     }
 }
 
-/// Порты, которые сейчас слушаются в системе (TCP LISTEN и занятые UDP).
+/// Ports currently in use on the system (TCP LISTEN and bound UDP).
 pub fn busy_ports() -> std::collections::HashSet<u16> {
     let mut set = std::collections::HashSet::new();
     for (f, state) in [

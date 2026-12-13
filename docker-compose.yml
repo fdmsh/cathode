@@ -4,7 +4,7 @@ services:
     image: pray:latest
     container_name: pray
     restart: unless-stopped
-    network_mode: host        # xray должен слушать порты сервера напрямую
+    network_mode: host        # xray must listen on the server's ports directly
     volumes:
       - ./data:/data
     # environment:

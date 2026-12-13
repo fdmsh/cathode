@@ -1,5 +1,5 @@
-//! gRPC-клиент к API xray. Сообщения описаны вручную по .proto из Xray-core
-//! (protoc не нужен). Поля сверены с тегом v26.11.9.
+//! gRPC client for the xray API. Messages are written by hand from Xray-core's .proto files
+//! (no protoc needed). Fields checked against tag v26.11.9.
 
 use crate::util::Result;
 use prost::Message;
@@ -48,7 +48,7 @@ struct AlterInboundRequest {
 #[derive(Clone, PartialEq, Message)]
 struct Empty {}
 
-// --- аккаунты протоколов ---
+// --- protocol accounts ---
 #[derive(Clone, PartialEq, Message)]
 struct VlessAccount {
     #[prost(string, tag = "1")]
@@ -95,7 +95,7 @@ struct Ss2022Account {
     key: String,
 }
 
-// --- статистика ---
+// --- stats ---
 #[derive(Clone, PartialEq, Message)]
 struct QueryStatsRequest {
     #[prost(string, tag = "1")]
@@ -172,7 +172,7 @@ struct GetUsersStatsResponse {
     users: Vec<UserStat>,
 }
 
-/// Учётные данные пользователя для конкретного протокола inbound'а.
+/// User credentials for a specific inbound protocol.
 pub enum Account<'a> {
     Vless { id: &'a str, flow: &'a str },
     Vmess { id: &'a str },
@@ -228,7 +228,7 @@ pub struct XrayApi {
 }
 
 impl XrayApi {
-    /// Ленивое подключение: канал сам переподключается после рестарта xray.
+    /// Lazy connection: the channel reconnects by itself after an xray restart.
     pub fn new(port: u16) -> Result<Self> {
         let ch = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
             .map_err(|e| e.to_string())?
@@ -292,7 +292,7 @@ impl XrayApi {
         }
     }
 
-    /// Все счётчики, с обнулением (получаем дельты).
+    /// All counters, with reset (so we get deltas).
     pub async fn query_stats(&self, reset: bool) -> Result<Vec<Stat>> {
         let r: QueryStatsResponse = self
             .call(
@@ -307,7 +307,7 @@ impl XrayApi {
         self.call("/xray.app.stats.command.StatsService/GetSysStats", Empty {}).await
     }
 
-    /// Онлайн-пользователи с IP-адресами (нужен statsUserOnline в policy).
+    /// Online users with IP addresses (needs statsUserOnline in policy).
     pub async fn online_users(&self) -> Result<Vec<UserStat>> {
         let r: GetUsersStatsResponse = self
             .call(

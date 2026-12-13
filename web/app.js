@@ -4,12 +4,12 @@ const BASE = document.documentElement.dataset.base || '/';
 const $ = (s, r = document) => r.querySelector(s);
 
 // ---------------------------------------------------------------- i18n
-let LANG = localStorage.getItem('pray.lang') || ((navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en');
+let LANG = localStorage.getItem('pray.lang') || 'en';
 const D = {
 ru: {
   dashboard:'Обзор', users:'Пользователи', inbounds:'Подключения', settings:'Настройки', logs:'Журнал', logout:'Выйти',
   login:'Логин', password:'Пароль', sign_in:'Войти', login_hint:'Данные для входа выводятся при установке. Забыли пароль? На сервере: pray reset-admin',
-  theme:'Тема', lang:'Language: EN',
+  theme:'Тема', lang:'English',
   save:'Сохранить', cancel:'Отмена', close:'Закрыть', del:'Удалить', edit:'Изменить', add:'Добавить', create:'Создать', copy:'Копировать', copied:'Скопировано',
   confirm:'Подтвердите действие', yes:'Да', saved:'Сохранено', loading:'Загрузка…', error:'Ошибка',
   cpu:'Процессор', cores:'ядер', mem:'Память', disk:'Диск', net:'Сеть сервера', since_boot:'с момента загрузки',
@@ -63,11 +63,12 @@ ru: {
   web_moved:'Панель переезжает на новый адрес…', show_config:'Конфиг xray', autoupdate:'Автообновление', session_expired:'Сессия истекла',
   xray_not_found:'xray не найден на сервере. Установите его (install.sh делает это автоматически) и перезапустите панель.',
   speed:'Скорость', ago_now:'сейчас', ago_m:'{0} мин назад', ago_h:'{0} ч назад', ago_d:'{0} дн. назад',
+  extra_hint:'publicKey, fp, flow, spx, sni, host, port, security — параметры клиентских ссылок',
 },
 en: {
   dashboard:'Overview', users:'Users', inbounds:'Inbounds', settings:'Settings', logs:'Logs', logout:'Log out',
   login:'Username', password:'Password', sign_in:'Sign in', login_hint:'Credentials are printed during install. Forgot? On the server run: pray reset-admin',
-  theme:'Theme', lang:'Язык: RU',
+  theme:'Theme', lang:'Русский',
   save:'Save', cancel:'Cancel', close:'Close', del:'Delete', edit:'Edit', add:'Add', create:'Create', copy:'Copy', copied:'Copied',
   confirm:'Please confirm', yes:'Yes', saved:'Saved', loading:'Loading…', error:'Error',
   cpu:'CPU', cores:'cores', mem:'Memory', disk:'Disk', net:'Server network', since_boot:'since boot',
@@ -121,8 +122,9 @@ en: {
   web_moved:'Panel is moving to a new address…', show_config:'Xray config', autoupdate:'Auto refresh', session_expired:'Session expired',
   xray_not_found:'xray not found on the server. Install it (install.sh does it automatically) and restart the panel.',
   speed:'Speed', ago_now:'now', ago_m:'{0} min ago', ago_h:'{0} h ago', ago_d:'{0} d ago',
+  extra_hint:'publicKey, fp, flow, spx, sni, host, port, security — client link parameters',
 }};
-const t = (k, ...a) => { let s = (D[LANG] && D[LANG][k]) ?? D.ru[k] ?? k; a.forEach((v, i) => { s = s.replace('{' + i + '}', v); }); return s; };
+const t = (k, ...a) => { let s = (D[LANG] && D[LANG][k]) ?? D.en[k] ?? k; a.forEach((v, i) => { s = s.replace('{' + i + '}', v); }); return s; };
 
 // ---------------------------------------------------------------- DOM helpers
 const PROPS = new Set(['value', 'checked', 'disabled', 'selected', 'textContent', 'innerHTML', 'open']);
@@ -161,7 +163,7 @@ const I = {
   key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
   layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
 };
-// логотип: «p» в стиле π + RAY → pRAY
+// logo: a π-style "p" + RAY → pRAY
 const LOGO_D = 'M6.5 10.5C7.1 8.9 8.1 8 10 8h15.5M11.5 8v17M20 8v5.5a5 5 0 0 1-5 5h-3.5';
 const logo = () => h('div', { class: 'logo', role: 'img', 'aria-label': 'pRAY' },
   h('span', { class: 'wm', 'aria-hidden': 'true', html: `<svg viewBox="4.8 6.2 22.6 20.8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${LOGO_D}"/></svg>RAY` }));
@@ -349,7 +351,7 @@ function trafficChart(days, nowTs) {
   data.forEach((d, i) => {
     const x = pl + i * bw + (bw - barW) / 2;
     let hd = d.down > 0 ? Math.max(1.5, y(d.down)) : 0, hu = d.up > 0 ? Math.max(1.5, y(d.up)) : 0;
-    if (hd && hu) { // 2px зазор цвета поверхности между сегментами
+    if (hd && hu) { // 2px surface-colored gap between segments
       if (hu > GAP + 1.5) hu -= GAP; else hd = Math.max(1.5, hd - GAP);
       s += `<rect class="s1" x="${x}" y="${base - hd}" width="${barW}" height="${hd}"/>`;
       s += `<path class="s2" d="${roundTop(x, base - hd - GAP - hu, barW, hu, 4)}"/>`;
@@ -421,7 +423,7 @@ function viewDashboard(main) {
           h('ol', { style: 'margin:0;padding-left:20px', class: 'stack' }, h('li', null, t('quick_1')), h('li', null, t('quick_2')), h('li', null, t('quick_3'))),
           h('div', { style: 'margin-top:12px' }, h('a', { class: 'btn pri', href: '#/users' }, icon('users'), t('users')))));
       } else if (tr.up + tr.down > 0) quick.replaceChildren();
-    } catch (e) { /* сеть моргнула — повторим */ }
+    } catch (e) { /* network hiccup — retry on the next tick */ }
     timer = setTimeout(tick, document.hidden ? 10000 : 3000);
   }
   tick();
@@ -678,7 +680,7 @@ function inboundForm(ib, after, openAdv) {
       h('div', { class: 'stack', style: 'margin-top:10px' },
         h('div', { class: 'fgrid' }, field(t('protocol'), proto), field(t('tag'), tag), field(t('listen'), listen)),
         field('settings', tSettings), field('streamSettings', tStream), field('sniffing', tSniff),
-        field('extra', tExtra, 'publicKey, fp, flow, spx, sni, host, port, security — параметры клиентских ссылок'))));
+        field('extra', tExtra, t('extra_hint')))));
   const save = h('button', { class: 'btn pri', onclick: () => busy(save, async () => {
     const parse = (el, name) => { try { const v = JSON.parse(el.value || '{}'); return v; } catch (e) { throw new Error(t('bad_json', name, e.message)); } };
     const obj = { ...ib, remark: remark.value.trim(), port: +port.value, protocol: proto.value, tag: tag.value.trim(), listen: listen.value.trim(),
