@@ -52,8 +52,80 @@ CREATE TABLE IF NOT EXISTS traffic_daily(day INTEGER PRIMARY KEY, up INTEGER NOT
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL);
 "#;
 
+/// Schema changes after the first release. `PRAGMA user_version` = number of applied entries;
+/// append only, never edit an entry that has shipped.
+const MIGRATIONS: &[&str] = &[
+    // 1: third-party subscriptions
+    r#"CREATE TABLE ext_subs(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  as_outbound INTEGER NOT NULL DEFAULT 0,
+  in_user_subs INTEGER NOT NULL DEFAULT 0,
+  update_hours INTEGER NOT NULL DEFAULT 6,
+  fetched_at INTEGER NOT NULL DEFAULT 0,
+  error TEXT NOT NULL DEFAULT '',
+  links TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);"#,
+];
+
+fn migrate(c: &mut Connection) -> Result<()> {
+    let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(v.max(0) as usize) {
+        let tx = c.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.execute_batch(&format!("PRAGMA user_version={}", i + 1))?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 fn t() -> bool {
     true
+}
+
+/// A third-party subscription: its servers can be used as the server's exit and/or
+/// appended to users' subscriptions.
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct ExtSub {
+    pub id: i64,
+    pub name: String,
+    pub url: String,
+    #[serde(default = "t")]
+    pub enabled: bool,
+    pub as_outbound: bool,
+    pub in_user_subs: bool,
+    pub update_hours: i64,
+    pub fetched_at: i64,
+    pub error: String,
+    /// Last fetched links, one per line.
+    pub links: String,
+}
+
+impl ExtSub {
+    pub fn link_list(&self) -> Vec<&str> {
+        self.links.lines().map(str::trim).filter(|l| !l.is_empty()).collect()
+    }
+}
+
+const EXT_COLS: &str = "id,name,url,enabled,as_outbound,in_user_subs,update_hours,fetched_at,error,links";
+
+fn ext_row(r: &Row) -> rusqlite::Result<ExtSub> {
+    Ok(ExtSub {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        url: r.get(2)?,
+        enabled: r.get::<_, i64>(3)? != 0,
+        as_outbound: r.get::<_, i64>(4)? != 0,
+        in_user_subs: r.get::<_, i64>(5)? != 0,
+        update_hours: r.get(6)?,
+        fetched_at: r.get(7)?,
+        error: r.get(8)?,
+        links: r.get(9)?,
+    })
 }
 
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
@@ -222,6 +294,8 @@ impl Db {
             "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;",
         )?;
         c.execute_batch(SCHEMA)?;
+        let mut c = c;
+        migrate(&mut c)?;
         let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(2).clamp(2, 8);
         let mut r = Vec::with_capacity(n);
         for _ in 0..n {
@@ -600,6 +674,53 @@ impl Db {
 
     pub fn sessions_clear(&self) {
         let _ = self.conn().execute("DELETE FROM sessions", []);
+    }
+
+    // ---------- third-party subscriptions ----------
+    pub fn ext_subs(&self) -> Result<Vec<ExtSub>> {
+        let c = self.read();
+        let mut st = c.prepare_cached(&format!("SELECT {EXT_COLS} FROM ext_subs ORDER BY id"))?;
+        let v = st.query_map([], ext_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v)
+    }
+
+    pub fn ext_sub(&self, id: i64) -> Result<Option<ExtSub>> {
+        let c = self.read();
+        Ok(c.query_row(&format!("SELECT {EXT_COLS} FROM ext_subs WHERE id=?1"), [id], ext_row).optional()?)
+    }
+
+    pub fn save_ext_sub(&self, e: &ExtSub) -> Result<i64> {
+        let c = self.conn();
+        if e.id == 0 {
+            c.execute(
+                "INSERT INTO ext_subs(name,url,enabled,as_outbound,in_user_subs,update_hours,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",
+                params![e.name, e.url, e.enabled as i64, e.as_outbound as i64, e.in_user_subs as i64, e.update_hours, now()],
+            )?;
+            Ok(c.last_insert_rowid())
+        } else {
+            c.execute(
+                "UPDATE ext_subs SET name=?2,url=?3,enabled=?4,as_outbound=?5,in_user_subs=?6,update_hours=?7 WHERE id=?1",
+                params![e.id, e.name, e.url, e.enabled as i64, e.as_outbound as i64, e.in_user_subs as i64, e.update_hours],
+            )?;
+            Ok(e.id)
+        }
+    }
+
+    pub fn set_ext_sub_fetch(&self, id: i64, links: Option<&str>, error: &str) -> Result<()> {
+        let c = self.conn();
+        match links {
+            Some(l) => c.execute(
+                "UPDATE ext_subs SET links=?2, error=?3, fetched_at=?4 WHERE id=?1",
+                params![id, l, error, now()],
+            )?,
+            None => c.execute("UPDATE ext_subs SET error=?2, fetched_at=?3 WHERE id=?1", params![id, error, now()])?,
+        };
+        Ok(())
+    }
+
+    pub fn delete_ext_sub(&self, id: i64) -> Result<()> {
+        self.conn().execute("DELETE FROM ext_subs WHERE id=?1", [id])?;
+        Ok(())
     }
 
     /// Backup: a consistent snapshot of the database into a file.

@@ -64,6 +64,27 @@ ru: {
   xray_not_found:'xray не найден на сервере. Установите его (install.sh делает это автоматически) и перезапустите панель.',
   speed:'Скорость', ago_now:'сейчас', ago_m:'{0} мин назад', ago_h:'{0} ч назад', ago_d:'{0} дн. назад',
   extra_hint:'publicKey, fp, flow, spx, sni, host, port, security — параметры клиентских ссылок',
+  routing:'Маршрутизация', bundles:'Готовые наборы', bundles_d:'Один клик: создаст недостающие подключения и настроит правила. Существующих пользователей и подключения не трогает.',
+  b_foreign:'Зарубежный сервер', b_foreign_d:'Reality + XHTTP, блок рекламы и торрентов, DNS через HTTPS. Подходит для большинства.',
+  b_bridge:'Мост РФ → выход за рубежом', b_bridge_d:'Сервер в России: российские сайты напрямую, остальное через зарубежный сервер. Клиентам не нужно ничего переключать.',
+  b_services:'Сервисы через выход', b_services_d:'Только выбранные сервисы (ИИ, YouTube…) идут через выходной сервер, остальное напрямую.',
+  b_simple:'Просто и быстро', b_simple_d:'Shadowsocks 2022 без лишних правил: минимум задержки и нагрузки.',
+  apply:'Применить', applied:'Набор применён', new_inbounds:'Создано подключений: {0}',
+  exit_paste:'Выходной сервер', exit_paste_hint:'Ссылка vless:// trojan:// ss:// vmess:// (можно несколько, по одной на строку) или URL подписки',
+  exit_have:'Уже есть выходных серверов: {0}. Оставьте поле пустым, чтобы использовать их.',
+  rules:'Правила', r_ads:'Блокировать рекламу и трекеры', r_quic:'Блокировать QUIC (UDP 443) — помогает, если YouTube тормозит',
+  r_ru:'Российские сайты', r_off:'Без правил', r_direct:'Напрямую', r_block:'Блокировать',
+  r_exit:'Через выходной сервер', r_exit_off:'Ничего', r_exit_all:'Весь трафик', r_exit_except_ru:'Всё, кроме РФ', r_exit_services:'Выбранные сервисы',
+  r_services:'Сервисы', r_dns:'DNS', r_dns_off:'Системный', r_dns_doh:'DNS через HTTPS',
+  r_no_exit:'Выходных серверов нет — правила «через выходной сервер» не действуют. Добавьте ссылку или подписку ниже.',
+  exits:'Выходные серверы', exits_d:'Куда сервер отправляет трафик по правилам выше. Если серверов несколько, автоматически выбирается самый быстрый.',
+  exit_links:'Свои ссылки', exit_links_hint:'По одной на строку', no_exits:'Пока нет', source:'Источник', manual:'вручную',
+  ext_subs:'Сторонние подписки', ext_add:'Подключить подписку', ext_none:'Сторонних подписок нет',
+  ext_d:'Подписки других провайдеров: их серверы можно использовать как выход этого сервера и/или раздавать своим пользователям.',
+  ext_url:'URL подписки', ext_every:'Обновлять каждые, ч', ext_as_exit:'Использовать как выход сервера', ext_in_subs:'Добавлять в подписки моих пользователей',
+  ext_in_subs_warn:'Эти серверы получат только активные пользователи. Учесть их трафик или отключить их панель не может.',
+  ext_servers:'Серверов: {0}', ext_updated:'обновлено {0}', ext_refresh:'Обновить', ext_del_q:'Удалить подписку «{0}»?', ext_added:'Подписка подключена, серверов: {0}',
+  ext_edit:'Подписка «{0}»', enabled_l:'Включена',
 },
 en: {
   dashboard:'Overview', users:'Users', inbounds:'Inbounds', settings:'Settings', logs:'Logs', logout:'Log out',
@@ -123,6 +144,27 @@ en: {
   xray_not_found:'xray not found on the server. Install it (install.sh does it automatically) and restart the panel.',
   speed:'Speed', ago_now:'now', ago_m:'{0} min ago', ago_h:'{0} h ago', ago_d:'{0} d ago',
   extra_hint:'publicKey, fp, flow, spx, sni, host, port, security — client link parameters',
+  routing:'Routing', bundles:'Ready-made setups', bundles_d:'One click: creates the missing inbounds and sets up the rules. Existing users and inbounds are kept.',
+  b_foreign:'Foreign server', b_foreign_d:'Reality + XHTTP, ads and torrents blocked, DNS over HTTPS. Right for most people.',
+  b_bridge:'RU bridge → foreign exit', b_bridge_d:'Server in Russia: Russian sites go direct, everything else through a foreign server. Clients don\'t have to switch anything.',
+  b_services:'Services via exit', b_services_d:'Only the chosen services (AI, YouTube…) go through the exit server, the rest goes direct.',
+  b_simple:'Simple & fast', b_simple_d:'Shadowsocks 2022 with no extra rules: the lowest latency and load.',
+  apply:'Apply', applied:'Setup applied', new_inbounds:'Inbounds created: {0}',
+  exit_paste:'Exit server', exit_paste_hint:'A vless:// trojan:// ss:// vmess:// link (several are fine, one per line) or a subscription URL',
+  exit_have:'You already have {0} exit server(s). Leave this empty to use them.',
+  rules:'Rules', r_ads:'Block ads and trackers', r_quic:'Block QUIC (UDP 443) — helps when YouTube stutters',
+  r_ru:'Russian sites', r_off:'No rule', r_direct:'Direct', r_block:'Block',
+  r_exit:'Through the exit server', r_exit_off:'Nothing', r_exit_all:'All traffic', r_exit_except_ru:'All except Russia', r_exit_services:'Chosen services',
+  r_services:'Services', r_dns:'DNS', r_dns_off:'System', r_dns_doh:'DNS over HTTPS',
+  r_no_exit:'There are no exit servers, so the "through the exit server" rules do nothing. Add a link or a subscription below.',
+  exits:'Exit servers', exits_d:'Where the server sends traffic matched by the rules above. With several servers, the fastest one is picked automatically.',
+  exit_links:'Your links', exit_links_hint:'One per line', no_exits:'None yet', source:'Source', manual:'manual',
+  ext_subs:'Third-party subscriptions', ext_add:'Add a subscription', ext_none:'No third-party subscriptions',
+  ext_d:'Subscriptions from other providers: their servers can be this server\'s exit and/or be handed out to your users.',
+  ext_url:'Subscription URL', ext_every:'Refresh every, h', ext_as_exit:'Use as this server\'s exit', ext_in_subs:'Add to my users\' subscriptions',
+  ext_in_subs_warn:'Only active users get these servers. The panel can\'t meter their traffic or cut them off.',
+  ext_servers:'Servers: {0}', ext_updated:'updated {0}', ext_refresh:'Refresh', ext_del_q:'Delete the subscription "{0}"?', ext_added:'Subscription added, servers: {0}',
+  ext_edit:'Subscription "{0}"', enabled_l:'Enabled',
 }};
 const t = (k, ...a) => { let s = (D[LANG] && D[LANG][k]) ?? D.en[k] ?? k; a.forEach((v, i) => { s = s.replace('{' + i + '}', v); }); return s; };
 
@@ -161,6 +203,7 @@ const I = {
   dice:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
   key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+  route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
 };
 // logo: a π-style "p" + RAY → pRAY
@@ -260,7 +303,7 @@ const statusBadge = (s) => h('span', { class: 'badge ' + ({ active: 'ok', expire
 
 // ---------------------------------------------------------------- shell & routing
 let ME = null, cleanup = null, MAIN = null;
-const ROUTES = [['dashboard', 'dash'], ['users', 'users'], ['inbounds', 'inb'], ['settings', 'set'], ['logs', 'log']];
+const ROUTES = [['dashboard', 'dash'], ['users', 'users'], ['inbounds', 'inb'], ['routing', 'route'], ['settings', 'set'], ['logs', 'log']];
 function setTheme(tm) { if (tm === 'auto') { delete document.documentElement.dataset.theme; } else document.documentElement.dataset.theme = tm; localStorage.setItem('pray.theme', tm); }
 function shell() {
   const cur = localStorage.getItem('pray.theme') || 'auto';
@@ -284,7 +327,7 @@ function route() {
   if (cleanup) { cleanup(); cleanup = null; }
   document.querySelectorAll('.ov').forEach((o) => o.remove()); modalCount = 0;
   const r = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  const views = { dashboard: viewDashboard, users: viewUsers, inbounds: viewInbounds, settings: viewSettings, logs: viewLogs };
+  const views = { dashboard: viewDashboard, users: viewUsers, inbounds: viewInbounds, routing: viewRouting, settings: viewSettings, logs: viewLogs };
   const v = views[r] || viewDashboard;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (views[r] ? r : 'dashboard')));
   MAIN.replaceChildren();
@@ -700,6 +743,104 @@ function inboundForm(ib, after, openAdv) {
   const m = modal({ title: isNew ? t('add_inbound') : t('edit_inbound', ib.remark || ib.tag), body, wide: true, foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), save] });
 }
 
+// ---------------------------------------------------------------- routing
+async function viewRouting(main) {
+  main.append(h('div', { class: 'top' }, h('h1', null, t('routing'))));
+  const body = h('div', { class: 'stack' }); main.append(body);
+  let s, r;
+  async function load() {
+    try { [s, r] = await Promise.all([api('settings'), api('routing')]); } catch (e) { return toast(e.message, true); }
+    draw();
+  }
+  const section = (title, sub, ...kids) => h('div', { class: 'card' }, h('h2', null, title), sub ? h('p', { class: 'small muted', style: 'margin-top:0' }, sub) : null, ...kids);
+  async function saveSettings(btn) {
+    await busy(btn, async () => { toast(t('applying')); await api('settings', { method: 'PUT', body: s }); toast(t('saved')); await load(); });
+  }
+  function bundleDlg(kind) {
+    const needsExit = kind === 'bridge' || kind === 'services';
+    const exitIn = h('textarea', { rows: 3, spellcheck: 'false', placeholder: 'vless://…  /  https://…' });
+    const chosen = new Set(s.rt_exit_services);
+    const svc = h('div', { class: 'chips' }, r.services.map((x) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: chosen.has(x.key), onchange: (e) => { e.target.checked ? chosen.add(x.key) : chosen.delete(x.key); } }), x.label)));
+    const go = h('button', { class: 'btn pri', onclick: () => busy(go, async () => {
+      toast(t('applying'));
+      const res = await api('bundles/' + kind, { body: { exit: exitIn.value, services: [...chosen] } });
+      m.close(); toast(t('applied') + (res.created_inbounds ? ' · ' + t('new_inbounds', res.created_inbounds) : ''));
+      INB_CACHE = null; await load();
+    }) }, t('apply'));
+    const m = modal({ title: t('b_' + kind), wide: true, body: h('div', { class: 'stack' },
+      h('p', { style: 'margin:0' }, t('b_' + kind + '_d')),
+      needsExit ? field(t('exit_paste'), exitIn, r.exits.length ? t('exit_have', r.exits.length) : t('exit_paste_hint')) : null,
+      kind === 'services' ? field(t('r_services'), svc) : null),
+      foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), go] });
+  }
+  function extForm(e) {
+    const isNew = !e;
+    e = e || { name: '', url: '', enabled: true, as_outbound: false, in_user_subs: false, update_hours: 6 };
+    const name = h('input', { value: e.name, placeholder: 'auto' }), url = h('input', { value: e.url, placeholder: 'https://…' });
+    const every = h('input', { type: 'number', min: 1, max: 168, value: e.update_hours });
+    const cb = (v) => h('input', { type: 'checkbox', checked: v });
+    const en = cb(e.enabled), asOut = cb(e.as_outbound), inSubs = cb(e.in_user_subs);
+    const warn = h('div', { class: 'notice', style: e.in_user_subs ? '' : 'display:none' }, t('ext_in_subs_warn'));
+    inSubs.onchange = () => { warn.style.display = inSubs.checked ? '' : 'none'; };
+    const save = h('button', { class: 'btn pri', onclick: () => busy(save, async () => {
+      const obj = { name: name.value.trim(), url: url.value.trim(), enabled: en.checked, as_outbound: asOut.checked, in_user_subs: inSubs.checked, update_hours: +every.value || 6 };
+      if (isNew) { const res = await api('extsubs', { body: obj }); res.error ? toast(res.error, true) : toast(t('ext_added', res.count)); }
+      else { await api('extsubs/' + e.id, { method: 'PUT', body: obj }); toast(t('saved')); }
+      m.close(); await load();
+    }) }, isNew ? t('add') : t('save'));
+    const m = modal({ title: isNew ? t('ext_add') : t('ext_edit', e.name), wide: true, body: h('div', { class: 'stack' },
+      h('div', { class: 'fgrid' }, field(t('ext_url'), url, null, 'full'), field(t('name'), name), field(t('ext_every'), every)),
+      h('div', null, h('label', { class: 'check' }, asOut, t('ext_as_exit')), h('label', { class: 'check' }, inSubs, t('ext_in_subs')), isNew ? null : h('label', { class: 'check' }, en, t('enabled_l'))),
+      warn),
+      foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), save] });
+  }
+  function draw() {
+    const chk = (k, label) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s[k], onchange: (e) => { s[k] = e.target.checked; } }), label);
+    const svcBox = h('div', { class: 'chips' });
+    const drawSvc = () => svcBox.replaceChildren(...(s.rt_exit === 'services' ? r.services.map((x) => h('label', { class: 'check' },
+      h('input', { type: 'checkbox', checked: s.rt_exit_services.includes(x.key), onchange: (e) => { s.rt_exit_services = e.target.checked ? [...s.rt_exit_services, x.key] : s.rt_exit_services.filter((k) => k !== x.key); } }), x.label)) : []));
+    drawSvc();
+    const saveRules = h('button', { class: 'btn pri', onclick: () => saveSettings(saveRules) }, t('save'));
+    const linksTa = h('textarea', { rows: 3, spellcheck: 'false', placeholder: 'vless://…', oninput: (e) => { s.exit_links = e.target.value; } }, s.exit_links);
+    const saveLinks = h('button', { class: 'btn pri', onclick: () => saveSettings(saveLinks) }, t('save'));
+    const B = [['foreign', 'globe'], ['bridge', 'route'], ['services', 'zap'], ['simple', 'shield']];
+    body.replaceChildren(
+      section(t('bundles'), t('bundles_d'), h('div', { class: 'presets' }, B.map(([k, ic]) => h('button', { class: 'preset', onclick: () => bundleDlg(k) },
+        h('b', null, icon(ic), t('b_' + k), k === 'foreign' ? h('span', { class: 'badge ok' }, '★') : null), h('p', null, t('b_' + k + '_d')))))),
+      section(t('rules'), null, h('div', { class: 'stack' },
+        h('div', null, chk('rt_block_ads', t('r_ads')), chk('block_torrent', t('block_torrent')), chk('rt_block_quic', t('r_quic')), chk('block_private', t('block_private'))),
+        field(t('r_ru'), seg([['off', t('r_off')], ['direct', t('r_direct')], ['block', t('r_block')]], s.rt_ru, (v) => { s.rt_ru = v; })),
+        field(t('r_exit'), seg(['off', 'all', 'except_ru', 'services'].map((k) => [k, t('r_exit_' + k)]), s.rt_exit, (v) => { s.rt_exit = v; drawSvc(); })),
+        svcBox,
+        s.rt_exit !== 'off' && !r.exits.length ? h('div', { class: 'notice' }, t('r_no_exit')) : null,
+        field(t('r_dns'), seg([['off', t('r_dns_off')], ['doh', t('r_dns_doh')]], s.rt_dns, (v) => { s.rt_dns = v; })),
+        h('div', { class: 'row' }, saveRules))),
+      section(t('exits'), t('exits_d'), h('div', { class: 'stack' },
+        r.exits.length ? h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' }, h('tbody', null, r.exits.map((x) => h('tr', null,
+          h('td', null, x.name), h('td', null, h('span', { class: 'badge ac' }, x.proto)), h('td', { class: 'mono small' }, `${x.host}:${x.port}`),
+          h('td', { class: 'muted small' }, x.source === 'manual' ? t('manual') : x.source)))))) : h('p', { class: 'muted small', style: 'margin:0' }, t('no_exits')),
+        field(t('exit_links'), linksTa, t('exit_links_hint')), h('div', { class: 'row' }, saveLinks))),
+      section(t('ext_subs'), t('ext_d'), h('div', { class: 'stack' },
+        r.ext_subs.length ? h('div', { class: 'stack' }, r.ext_subs.map((e) => {
+          const ok = e.servers.filter((x) => !x.error).length;
+          const rb = h('button', { class: 'btn sm', onclick: () => busy(rb, async () => { const res = await api('extsubs/' + e.id + '/refresh', { body: {} }); toast(t('ext_servers', res.count)); await load(); }) }, icon('refresh'), t('ext_refresh'));
+          return h('div', { class: 'card ib', style: 'background:var(--card2)' },
+            h('div', { class: 'row between' }, h('h3', null, e.name), h('div', { class: 'meta' },
+              !e.enabled ? h('span', { class: 'badge' }, t('status_disabled')) : null,
+              e.as_outbound ? h('span', { class: 'badge ac' }, t('ext_as_exit')) : null,
+              e.in_user_subs ? h('span', { class: 'badge ok' }, t('ext_in_subs')) : null)),
+            h('div', { class: 'small muted mono', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, e.url),
+            e.error ? h('div', { class: 'notice', style: 'margin-top:8px' }, e.error) : null,
+            h('div', { class: 'foot' }, h('span', { class: 'small muted' }, t('ext_servers', ok) + ' · ' + t('ext_updated', ago(e.fetched_at))),
+              h('div', { class: 'row', style: 'gap:6px' }, rb,
+                h('button', { class: 'btn sm', onclick: () => extForm(e) }, icon('edit'), t('edit')),
+                h('button', { class: 'btn sm danger', onclick: async () => { if (await ask(t('ext_del_q', e.name), t('del'), true)) { await busy(null, () => api('extsubs/' + e.id, { method: 'DELETE' })); load(); } } }, icon('trash')))));
+        })) : h('p', { class: 'muted small', style: 'margin:0' }, t('ext_none')),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => extForm(null) }, icon('plus'), t('ext_add'))))));
+  }
+  load();
+}
+
 // ---------------------------------------------------------------- settings
 async function viewSettings(main) {
   main.append(h('div', { class: 'top' }, h('h1', null, t('settings'))));
@@ -742,7 +883,6 @@ async function viewSettings(main) {
     section(t('s_xray'), h('div', { class: 'fgrid' },
       field(t('stats_interval'), inp('stats_interval', 'number', { min: 2, max: 300 })),
       field(t('loglevel'), sel('xray_loglevel', ['debug', 'info', 'warning', 'error', 'none'].map((v) => [v, v]))),
-      h('div', { class: 'full' }, chk('block_private', t('block_private')), chk('block_torrent', t('block_torrent'))),
       h('details', { class: 'adv full', open: !!(s.custom_outbounds || s.custom_rules) }, h('summary', null, t('advanced')),
         h('p', { class: 'small muted' }, t('custom_hint')),
         h('div', { class: 'stack' }, field(t('custom_outbounds'), ta('custom_outbounds')), field(t('custom_rules'), ta('custom_rules')))))),

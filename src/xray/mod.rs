@@ -148,9 +148,19 @@ impl Xray {
             return Ok(());
         }
         let text = String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
+        // the reason is the last "> ..." part of "Failed to start: ...", warnings are noise
+        if let Some(i) = text.find("Failed to start:") {
+            let reason = text[i..].lines().next().unwrap_or("");
+            let short = reason.rsplit(" > ").next().unwrap_or(reason).trim();
+            let short = short.strip_prefix("infra/conf: ").unwrap_or(short);
+            let ctx = reason.split(" > ").find(|p| p.contains("with tag")).map(|p| p.trim()).unwrap_or("");
+            bail!("xray rejected the config: {short}{}", if ctx.is_empty() { String::new() } else { format!(" ({ctx})") })
+        }
         let msg: Vec<&str> = text
             .lines()
-            .filter(|l| !l.contains("Reading config") && !l.starts_with("Xray ") && !l.contains("unified platform"))
+            .filter(|l| {
+                !l.contains("Reading config") && !l.starts_with("Xray ") && !l.contains("unified platform") && !l.contains("[Warning]")
+            })
             .collect();
         bail!("xray rejected the config: {}", msg.join(" ").trim())
     }

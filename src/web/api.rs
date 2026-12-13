@@ -197,7 +197,7 @@ const SS_METHODS: &[&str] = &[
 ];
 
 /// Validate and normalize an inbound before saving.
-fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
+pub(crate) fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<()> {
     ib.protocol = ib.protocol.trim().to_lowercase();
     if !PROTOCOLS.contains(&ib.protocol.as_str()) {
         bail!("Unsupported protocol: {}", ib.protocol);
@@ -710,6 +710,14 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
 
     let xray_changed = ns.block_private != old.block_private
         || ns.block_torrent != old.block_torrent
+        || ns.rt_block_ads != old.rt_block_ads
+        || ns.rt_block_quic != old.rt_block_quic
+        || ns.rt_ru != old.rt_ru
+        || ns.rt_exit != old.rt_exit
+        || ns.rt_exit_services != old.rt_exit_services
+        || ns.rt_dns != old.rt_dns
+        || ns.exit_links != old.exit_links
+        || ns.server_host != old.server_host
         || ns.xray_loglevel != old.xray_loglevel
         || ns.custom_outbounds != old.custom_outbounds
         || ns.custom_rules != old.custom_rules;

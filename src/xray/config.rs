@@ -89,18 +89,13 @@ pub fn account<'a>(ib: &'a Inbound, u: &'a User, buf: &'a mut String) -> Account
     }
 }
 
-const PRIVATE_NETS: &[&str] = &[
-    "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
-    "192.168.0.0/16", "198.18.0.0/15", "::1/128", "fc00::/7", "fe80::/10",
-];
 
 pub struct Opts<'a> {
     pub api_port: u16,
     pub loglevel: &'a str,
-    pub block_private: bool,
-    pub block_torrent: bool,
     pub custom_outbounds: Value,
     pub custom_rules: Value,
+    pub plan: crate::routing::Plan,
 }
 
 pub fn inbound_json(ib: &Inbound, clients: Vec<Value>) -> Value {
@@ -153,10 +148,12 @@ pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Val
         ins.push(inbound_json(ib, clients.remove(&ib.id).unwrap_or_default()));
     }
 
-    let mut outbounds = vec![
-        json!({"tag": "direct", "protocol": "freedom"}),
-        json!({"tag": "block", "protocol": "blackhole"}),
-    ];
+    let mut direct = json!({"tag": "direct", "protocol": "freedom"});
+    if let Some(f) = &o.plan.freedom {
+        direct["settings"] = f.clone();
+    }
+    let mut outbounds = vec![direct, json!({"tag": "block", "protocol": "blackhole"})];
+    outbounds.extend(o.plan.outbounds.iter().cloned());
     if let Some(arr) = o.custom_outbounds.as_array() {
         // custom outbounds: a tag equal to direct/block replaces the built-in one
         for ob in arr {
@@ -173,14 +170,9 @@ pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Val
     if let Some(arr) = o.custom_rules.as_array() {
         rules.extend(arr.iter().cloned());
     }
-    if o.block_private {
-        rules.push(json!({"type": "field", "ip": PRIVATE_NETS, "outboundTag": "block"}));
-    }
-    if o.block_torrent {
-        rules.push(json!({"type": "field", "protocol": ["bittorrent"], "outboundTag": "block"}));
-    }
+    rules.extend(o.plan.rules.iter().cloned());
 
-    let cfg = json!({
+    let mut cfg = json!({
         "log": {"loglevel": o.loglevel, "access": "none", "dnsLog": false},
         "api": {
             "tag": "api",
@@ -202,5 +194,14 @@ pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Val
         "outbounds": outbounds,
         "routing": {"domainStrategy": "AsIs", "rules": rules}
     });
+    if !o.plan.balancers.is_empty() {
+        cfg["routing"]["balancers"] = Value::Array(o.plan.balancers.clone());
+    }
+    if let Some(obs) = &o.plan.observatory {
+        cfg["observatory"] = obs.clone();
+    }
+    if let Some(dns) = &o.plan.dns {
+        cfg["dns"] = dns.clone();
+    }
     (cfg, live)
 }

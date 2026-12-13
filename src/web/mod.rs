@@ -1,6 +1,7 @@
 //! Panel HTTP(S) server: routing, auth, static assets.
 
 pub mod api;
+mod rapi;
 pub mod assets;
 pub mod sub;
 
@@ -112,6 +113,11 @@ pub fn router(app: Arc<App>) -> Router {
         .route(&p("api/xray/logs"), get(api::xray_logs))
         .route(&p("api/xray/config"), get(api::xray_config))
         .route(&p("api/backup"), get(api::backup))
+        .route(&p("api/routing"), get(rapi::routing))
+        .route(&p("api/extsubs"), post(rapi::ext_create))
+        .route(&p("api/extsubs/{id}"), put(rapi::ext_update).delete(rapi::ext_delete))
+        .route(&p("api/extsubs/{id}/refresh"), post(rapi::ext_refresh))
+        .route(&p("api/bundles/{kind}"), post(rapi::bundle))
         .route_layer(middleware::from_fn_with_state(app.clone(), auth));
 
     let mut public = Router::new()

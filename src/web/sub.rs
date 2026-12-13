@@ -25,7 +25,24 @@ pub async fn handler(
     };
     let s = app.settings();
     let inbounds = app.db.inbounds().unwrap_or_default();
-    let list = links::user_links(&inbounds, &u, &s.server_host);
+    let mut list = links::user_links(&inbounds, &u, &s.server_host);
+    // servers from third-party subscriptions: the panel can't meter or cut them off,
+    // so they are only given to users who are currently active
+    if u.status(now()) == "active" {
+        for e in app.db.ext_subs().unwrap_or_default() {
+            if e.enabled && e.in_user_subs {
+                for l in e.link_list() {
+                    // broken links of a known type are dropped; unknown types are passed through as is
+                    let name = match crate::linkparse::parse(l) {
+                        Ok(x) => x.name,
+                        Err(_) if crate::linkparse::is_known(l) => continue,
+                        Err(_) => String::new(),
+                    };
+                    list.push((if name.is_empty() { e.name.clone() } else { name }, l.to_string()));
+                }
+            }
+        }
+    }
     let ua = h
         .get(header::USER_AGENT)
         .and_then(|v| v.to_str().ok())

@@ -42,6 +42,18 @@ pub struct Settings {
     pub xray_bin: String,
     pub custom_outbounds: String,
     pub custom_rules: String,
+    /// routing templates
+    pub rt_block_ads: bool,
+    pub rt_block_quic: bool,
+    /// Russian sites: off | direct | block
+    pub rt_ru: String,
+    /// exit (upstream) mode: off | all | except_ru | services
+    pub rt_exit: String,
+    pub rt_exit_services: Vec<String>,
+    /// DNS: off | doh
+    pub rt_dns: String,
+    /// exit servers pasted as links, one per line
+    pub exit_links: String,
 }
 
 impl Default for Settings {
@@ -67,6 +79,13 @@ impl Default for Settings {
             xray_bin: String::new(),
             custom_outbounds: String::new(),
             custom_rules: String::new(),
+            rt_block_ads: false,
+            rt_block_quic: false,
+            rt_ru: "off".into(),
+            rt_exit: "off".into(),
+            rt_exit_services: vec!["ai".into()],
+            rt_dns: "off".into(),
+            exit_links: String::new(),
         }
     }
 }
@@ -119,6 +138,12 @@ impl Settings {
         self.server_host = self.server_host.trim().to_string();
         self.stats_interval = self.stats_interval.clamp(2, 300);
         self.sub_update_hours = self.sub_update_hours.clamp(1, 168);
+        let pick = |v: &str, ok: &[&str]| if ok.contains(&v) { v.to_string() } else { ok[0].to_string() };
+        self.rt_ru = pick(&self.rt_ru, &["off", "direct", "block"]);
+        self.rt_exit = pick(&self.rt_exit, &["off", "all", "except_ru", "services"]);
+        self.rt_dns = pick(&self.rt_dns, &["off", "doh"]);
+        self.rt_exit_services.retain(|k| crate::routing::SERVICES.iter().any(|(x, ..)| x == k));
+        self.rt_exit_services.dedup();
     }
 
     pub fn tls_on(&self) -> bool {
@@ -212,13 +237,13 @@ impl App {
         let inbounds = self.db.inbounds()?;
         let users = self.db.active_users_with_inbounds(now())?;
         let (s, co, cr) = self.opts();
+        let exits = crate::routing::exits(&self.db, &s);
         let o = config::Opts {
             api_port: self.xray.api_port,
             loglevel: &s.xray_loglevel,
-            block_private: s.block_private,
-            block_torrent: s.block_torrent,
             custom_outbounds: co,
             custom_rules: cr,
+            plan: crate::routing::plan(&s, &exits),
         };
         Ok(config::build(&inbounds, &users, &o))
     }

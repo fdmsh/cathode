@@ -30,7 +30,9 @@ impl_from!(
     tonic::Status,
     tonic::transport::Error,
     std::net::AddrParseError,
-    std::string::FromUtf8Error
+    std::string::FromUtf8Error,
+    hyper::Error,
+    hyper::http::Error
 );
 
 impl From<&str> for Error {

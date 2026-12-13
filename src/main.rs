@@ -2,7 +2,11 @@
 
 mod app;
 mod db;
+mod extsub;
+mod http;
 mod links;
+mod linkparse;
+mod routing;
 mod setup;
 mod sys;
 mod util;
@@ -237,6 +241,7 @@ async fn run(o: &Opts) -> Result<()> {
     }
     tokio::spawn(app.clone().stats_loop());
     tokio::spawn(app.clone().watch_exits(exit_rx));
+    tokio::spawn(extsub::refresh_loop(app.clone()));
     tokio::spawn(web::serve(app.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
