@@ -201,6 +201,8 @@ Or with Rust installed: `cargo build --release`.
 - `src/tgbot.rs` — the Telegram bot (long polling, plain HTTP client, no SDK).
 - `src/web/` — axum: REST API, subscriptions, embedded static assets (gzip + ETag + immutable cache).
 - `web/` — plain JS/CSS UI, no bundlers.
+- `web/fonts/dot.woff2` — the dot-matrix display face: [Tiny5](https://github.com/Gissio/font_tiny5)
+  with round pixels, subset to Latin and Cyrillic (4 KB), under the SIL Open Font License (`web/fonts/OFL.txt`).
 
 Data: `/var/lib/cathode/cathode.db` (SQLite); the generated xray config is `/var/lib/cathode/xray.json`.
 

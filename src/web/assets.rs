@@ -13,10 +13,15 @@ use std::io::Write;
 use std::sync::{Arc, OnceLock};
 
 const INDEX: &str = include_str!("../../web/index.html");
-const FILES: &[(&str, &str, &str)] = &[
-    ("app.js", "text/javascript; charset=utf-8", include_str!("../../web/app.js")),
-    ("app.css", "text/css; charset=utf-8", include_str!("../../web/app.css")),
+const FILES: &[(&str, &str, &[u8])] = &[
+    ("app.js", "text/javascript; charset=utf-8", include_bytes!("../../web/app.js")),
+    ("app.css", "text/css; charset=utf-8", include_bytes!("../../web/app.css")),
+    // dot-matrix display font: Tiny5 (SIL OFL 1.1, see web/fonts/OFL.txt) with round pixels
+    ("dot.woff2", "font/woff2", include_bytes!("../../web/fonts/dot.woff2")),
 ];
+
+/// The dot font for pages outside the panel (the subscription page can't link to panel assets).
+pub const DOT_FONT: &[u8] = include_bytes!("../../web/fonts/dot.woff2");
 
 struct Asset {
     mime: &'static str,
@@ -41,7 +46,7 @@ fn assets() -> &'static HashMap<&'static str, Asset> {
         FILES
             .iter()
             .map(|(name, mime, body)| {
-                let raw = body.as_bytes().to_vec();
+                let raw = body.to_vec();
                 (*name, Asset { mime, gz: gzip(&raw), etag: format!("\"{}\"", hash(&raw)), raw })
             })
             .collect()
@@ -53,7 +58,7 @@ fn version() -> &'static str {
     V.get_or_init(|| {
         let mut all = Vec::new();
         for (_, _, b) in FILES {
-            all.extend_from_slice(b.as_bytes());
+            all.extend_from_slice(b);
         }
         hash(&all)
     })

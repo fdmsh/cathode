@@ -18,7 +18,7 @@ ru: {
   traffic:'Трафик', today:'Сегодня', days30:'за 30 дней', all_time:'за всё время', proxied:'Сейчас через прокси',
   system:'Система', conns:'соединений', panel_mem:'Память панели', xray_mem:'Память xray',
   chart_title:'Трафик за 30 дней', upload:'Отдано', download:'Получено', table:'Таблица', date:'Дата',
-  quick_title:'Быстрый старт', quick_1:'Установите на телефон или компьютер приложение: Hiddify, v2rayNG, Happ, v2RayTun или Streisand.',
+  recommended:'Рекомендуется', quick_title:'Быстрый старт', quick_1:'Установите на телефон или компьютер приложение: Hiddify, v2rayNG, Happ, v2RayTun или Streisand.',
   quick_2:'Откройте «Пользователи», нажмите на пользователя и отсканируйте QR-код подписки в приложении.', quick_3:'Нажмите «Подключиться» в приложении. Готово!',
   all:'Все', st_active:'Активные', st_online:'Онлайн', st_expired:'Истёкшие', st_limited:'Лимит', st_disabled:'Отключённые',
   status_active:'активен', status_expired:'истёк', status_limited:'лимит', status_disabled:'отключён',
@@ -114,7 +114,7 @@ en: {
   traffic:'Traffic', today:'Today', days30:'last 30 days', all_time:'all time', proxied:'Proxy speed now',
   system:'System', conns:'connections', panel_mem:'Panel memory', xray_mem:'Xray memory',
   chart_title:'Traffic, last 30 days', upload:'Upload', download:'Download', table:'Table', date:'Date',
-  quick_title:'Quick start', quick_1:'Install an app: Hiddify, v2rayNG, Happ, v2RayTun or Streisand.',
+  recommended:'Recommended', quick_title:'Quick start', quick_1:'Install an app: Hiddify, v2rayNG, Happ, v2RayTun or Streisand.',
   quick_2:'Open “Users”, click a user and scan the subscription QR code in the app.', quick_3:'Tap “Connect” in the app. Done!',
   all:'All', st_active:'Active', st_online:'Online', st_expired:'Expired', st_limited:'Limited', st_disabled:'Disabled',
   status_active:'active', status_expired:'expired', status_limited:'limited', status_disabled:'disabled',
@@ -215,35 +215,43 @@ function h(tag, props, ...kids) {
   for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
   return el;
 }
+// icons: 7×7 dot matrix ('#' lit, 'r' lit red, '.' off)
 const I = {
-  dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
-  users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-  inb:'<rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/>',
-  set:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-  log:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
-  qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
-  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-  trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
-  copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
-  refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
-  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
-  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
-  globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
-  arrow:'<path d="M7 17 17 7M17 7H9M17 7v8"/>',
-  ext:'<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
-  dice:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
-  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
-  key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
-  node:'<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
-  route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
-  layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  dash:'###.###|#.#.#.#|###.###|.......|###.###|#.#.#.#|###.###',
+  users:'..###..|.#...#.|.#...#.|..###..|.......|.#####.|#.....#',
+  inb:'#######|#.#...#|#######|.......|#######|#.#...#|#######',
+  set:'.#.....|#######|.#.....|.......|....#..|#######|....#..',
+  log:'#######|.......|#####..|.......|#######|.......|###....',
+  qr:'###.###|#.#.#.#|###.###|.......|###.#.#|#.#..#.|###.#.#',
+  edit:'.....##|....#.#|...#.#.|..#.#..|.#.#...|#.#....|##.....',
+  trash:'..###..|#######|.#...#.|.#.#.#.|.#.#.#.|.#...#.|..###..',
+  copy:'####...|#..#...|#.#####|###...#|..#...#|..#...#|..#####',
+  plus:'.......|...#...|...#...|.#####.|...#...|...#...|.......',
+  x:'.......|.#...#.|..#.#..|...#...|..#.#..|.#...#.|.......',
+  refresh:'..##.#.|.#..##.|#.....#|#.....#|#.....#|.#...#.|..###..',
+  out:'###....|#...#..|#....#.|#.#####|#....#.|#...#..|###....',
+  moon:'..###..|.##....|##.....|##.....|##....#|.##..##|..###..',
+  globe:'..###..|.#.#.#.|#..#..#|#######|#..#..#|.#.#.#.|..###..',
+  arrow:'..#####|.....##|....#.#|...#..#|..#....|.#.....|#......',
+  ext:'....###|.....##|###.#.#|#..#...|#.....#|#.....#|#######',
+  dice:'#######|#.....#|#.#.#.#|#..#..#|#.#.#.#|#.....#|#######',
+  shield:'#######|#.....#|#.....#|#.....#|.#...#.|..#.#..|...#...',
+  zap:'....##.|...##..|..##...|.#####.|...##..|..##...|.##....',
+  key:'.......|.###...|#...#..|#...###|#...#.#|.###..#|.......',
+  node:'..###..|..###..|...#...|.#####.|.#...#.|###.###|###.###',
+  route:'##.....|##.....|.#.....|.#####.|.....#.|.....##|.....##',
+  layers:'...#...|.##.##.|#.....#|.##.##.|#.....#|.##.##.|...#...',
+  code:'.......|#......|.#.....|..#....|.#.....|#..####|.......',
+  star:'...#...|...#...|#######|.#####.|..###..|.##.##.|.#...#.',
 };
-// logo: a "C" with a ray coming out of its centre: a cathode ray
-const LOGO_SVG = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M21.2 9.4A9.5 9.5 0 1 0 21.2 22.6"/><path d="M14.5 16H29"/><circle cx="14.5" cy="16" r="2.6" fill="currentColor" stroke="none"/></svg>';
+const dmDots = (bits) => bits.split('|').map((row, y) => [...row].map((c, x) => (c === '.' ? '' : `<circle cx="${x + 0.5}" cy="${y + 0.5}" r=".4"${c === 'r' ? ' class="r"' : ''}/>`)).join('')).join('');
+const DM = {}; for (const k in I) DM[k] = dmDots(I[k]);
+const dmSvg = (dots, size) => `<svg class="dm" viewBox="0 0 7 7" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
+// logo: a "C" of dots with a red cathode ray coming out of its centre
+const LOGO_BITS = '..###..|.#.....|#......|#..#rrr|#......|.#.....|..###..';
 const logo = () => h('div', { class: 'logo', role: 'img', 'aria-label': 'Cathode' },
-  h('span', { class: 'wm', 'aria-hidden': 'true', html: `${LOGO_SVG}Cathode` }));
-const icon = (n, cls) => h('span', { class: 'ic' + (cls ? ' ' + cls : ''), style: 'display:inline-flex', html: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>` });
+  h('span', { class: 'wm', 'aria-hidden': 'true', html: `${dmSvg(dmDots(LOGO_BITS), 24)}Cathode` }));
+const icon = (n, cls) => h('span', { class: 'ic' + (cls ? ' ' + cls : ''), style: 'display:inline-flex', html: dmSvg(DM[n] || '', 14) });
 
 // ---------------------------------------------------------------- format
 const fmtB = (b) => {
@@ -394,8 +402,14 @@ async function start() {
 }
 
 // ---------------------------------------------------------------- dashboard
+// "↓ 739.2 Kbit/s", "2 д 16 ч": digits in the dot face, letters and arrows in the text face
+// (the dot face only has a crisp uppercase)
+function dotVal(v) {
+  if (typeof v !== 'string') return v;
+  return v.split(/([\p{L}/↑↓]+)/u).filter(Boolean).map((p) => (/[\p{L}/↑↓]/u.test(p) ? h('span', { class: 'unit' }, p) : p));
+}
 function tile(label, val, sub, barPct, extra) {
-  return h('div', { class: 'card tile' }, h('div', { class: 'lbl' }, label, extra || null), h('div', { class: 'val' }, val),
+  return h('div', { class: 'card tile' }, h('div', { class: 'lbl' }, label, extra || null), h('div', { class: 'val' }, dotVal(val)),
     sub ? h('div', { class: 'sub' }, sub) : null, barPct != null ? h('div', { class: barCls(barPct) }, h('i', { style: `width:${barPct.toFixed(1)}%` })) : null);
 }
 function niceTicks(max) {
@@ -406,33 +420,28 @@ function niceTicks(max) {
   const out = []; for (let x = 0; x <= top + 1e-9; x += step) out.push(x * unit);
   return out;
 }
-function roundTop(x, y, w, hgt, r) {
-  r = Math.min(r, w / 2, hgt);
-  return `M${x},${y + hgt}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hgt}Z`;
-}
 function trafficChart(days, nowTs) {
   const today = Math.floor(nowTs / 86400), map = new Map(days.map((d) => [d.day, d]));
   const data = []; for (let i = 29; i >= 0; i--) { const d = today - i, x = map.get(d) || { up: 0, down: 0 }; data.push({ day: d, up: x.up, down: x.down }); }
+  // a dot-matrix display: one column of dots per day, unlit dots form the grid
   const W = 760, H = 230, pl = 64, pr = 6, pt = 10, pb = 26, iw = W - pl - pr, ih = H - pt - pb;
   const ticks = niceTicks(Math.max(1, ...data.map((d) => d.up + d.down))), top = ticks[ticks.length - 1];
-  const bw = iw / data.length, barW = Math.max(4, Math.min(16, bw * 0.62)), base = pt + ih, GAP = 2;
+  const bw = iw / data.length, P = 7.75, R = 2.7, ROWS = Math.floor(ih / P), base = pt + ih;
   const y = (v) => (v / top) * ih;
+  const lit = (v) => (v > 0 ? Math.max(1, Math.round((v / top) * ROWS)) : 0);
   const dlabel = (d) => { const dt = new Date(d * 86400000); return dt.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' }); };
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('chart_title')}"><g class="grid">`;
-  for (const tk of ticks) { const yy = base - y(tk); s += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}"/>`; }
-  s += '</g><g class="axis">';
-  for (const tk of ticks) s += `<text x="${pl - 8}" y="${base - y(tk) + 4}" text-anchor="end">${fmtB(tk)}</text>`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('chart_title')}"><g class="axis">`;
+  for (const tk of ticks) s += `<text x="${pl - 10}" y="${base - y(tk) + 4}" text-anchor="end">${fmtB(tk)}</text>`;
   data.forEach((d, i) => { if (i % 5 === 4 || i === data.length - 1) s += `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dlabel(d.day)}</text>`; });
   s += '</g><g>';
   data.forEach((d, i) => {
-    const x = pl + i * bw + (bw - barW) / 2;
-    let hd = d.down > 0 ? Math.max(1.5, y(d.down)) : 0, hu = d.up > 0 ? Math.max(1.5, y(d.up)) : 0;
-    if (hd && hu) { // 2px surface-colored gap between segments
-      if (hu > GAP + 1.5) hu -= GAP; else hd = Math.max(1.5, hd - GAP);
-      s += `<rect class="s1" x="${x}" y="${base - hd}" width="${barW}" height="${hd}"/>`;
-      s += `<path class="s2" d="${roundTop(x, base - hd - GAP - hu, barW, hu, 4)}"/>`;
-    } else if (hd) s += `<path class="s1" d="${roundTop(x, base - hd, barW, hd, 4)}"/>`;
-    else if (hu) s += `<path class="s2" d="${roundTop(x, base - hu, barW, hu, 4)}"/>`;
+    const cx = (pl + i * bw + bw / 2).toFixed(1);
+    let nd = lit(d.down), nu = lit(d.up);
+    if (nd + nu > ROWS) { if (nu > 1) nu = ROWS - nd; else nd = ROWS - nu; }
+    for (let r = 0; r < ROWS; r++) {
+      const cls = r < nd ? 's1' : r < nd + nu ? 's2' : 's0';
+      s += `<circle class="${cls}" cx="${cx}" cy="${(base - P / 2 - r * P).toFixed(1)}" r="${R}"/>`;
+    }
   });
   s += '</g><g>';
   data.forEach((d, i) => { s += `<rect class="hit" data-i="${i}" x="${pl + i * bw}" y="${pt}" width="${bw}" height="${ih}"/>`; });
@@ -446,7 +455,7 @@ function trafficChart(days, nowTs) {
     const d = data[+i], sc = svg.clientWidth / W;
     tip.innerHTML = `<b>${fmtDate(d.day * 86400)}</b><br><i style="background:var(--s1)"></i>${t('download')}: ${fmtB(d.down)}<br><i style="background:var(--s2)"></i>${t('upload')}: ${fmtB(d.up)}<br>${t('total')}: ${fmtB(d.up + d.down)}`;
     tip.style.left = Math.min(Math.max((pl + +i * bw + bw / 2) * sc, 70), svg.clientWidth - 70) + 'px';
-    tip.style.top = (base - y(d.up + d.down)) * sc + 'px';
+    tip.style.top = (base - Math.max(lit(d.up + d.down), 1) * P) * sc + 'px';
     tip.classList.remove('hidden');
   });
   svg.addEventListener('mouseleave', () => tip.classList.add('hidden'));
@@ -487,7 +496,7 @@ function viewDashboard(main) {
         tile(t('net'), '↓ ' + fmtBits(s.net_rx_speed), `↑ ${fmtBits(s.net_tx_speed)} · ${t('since_boot')}: ${fmtB(s.net_rx)} ↓ ${fmtB(s.net_tx)} ↑`),
         tile(t('xray') + (x.version ? ' ' + x.version : ''), xstat,
           x.running ? `${t('uptime')} ${fmtDur(d.panel.now - x.started_at)}${x.stats ? ' · ' + t('xray_mem') + ' ' + fmtB(x.stats.mem) : ''}` : (x.error || t('xray_not_found')), null, restartBtn()),
-        tile(t('users'), h('span', null, u.online + ' ', h('span', { class: 'muted', style: 'font-size:15px' }, t('online'))),
+        tile(t('users'), h('span', null, u.online + ' ', h('span', { class: 'unit' }, t('online'))),
           `${t('total')} ${u.total} · ${t('active')} ${u.active} · ${t('expired')} ${u.expired} · ${t('limited')} ${u.limited}`),
         tile(t('traffic') + ' · ' + t('today'), fmtB(todayRec.up + todayRec.down), `${t('days30')}: ${fmtB(m30)} · ${t('all_time')}: ${fmtB(tr.up + tr.down)}`),
         tile(t('proxied'), '↓ ' + fmtBits(tr.speed_down), `↑ ${fmtBits(tr.speed_up)}`),
@@ -495,7 +504,7 @@ function viewDashboard(main) {
       const key = JSON.stringify(tr.days) + LANG;
       if (key !== chartKey) { chartKey = key; chartBox.replaceChildren(h('h2', null, t('chart_title')), trafficChart(tr.days, d.panel.now)); }
       if (tr.up + tr.down === 0 && !quick.childNodes.length) {
-        quick.append(h('div', { class: 'card', style: 'margin-bottom:14px' }, h('h2', null, '🚀 ' + t('quick_title')),
+        quick.append(h('div', { class: 'card', style: 'margin-bottom:14px' }, h('h2', null, t('quick_title')),
           h('ol', { style: 'margin:0;padding-left:20px', class: 'stack' }, h('li', null, t('quick_1')), h('li', null, t('quick_2')), h('li', null, t('quick_3'))),
           h('div', { style: 'margin-top:12px' }, h('a', { class: 'btn pri', href: '#/users' }, icon('users'), t('users')))));
       } else if (tr.up + tr.down > 0) quick.replaceChildren();
@@ -694,7 +703,7 @@ function viewInbounds(main) {
       const sec = secOf(ib), net = netOf(ib);
       return h('div', { class: 'card ib' },
         h('div', { class: 'row between' }, h('h3', null, ib.remark || ib.tag), toggle),
-        h('div', { class: 'meta' }, ib.node_id ? h('span', { class: 'badge warn' }, icon('node'), nodeName(ib.node_id)) : null,
+        h('div', { class: 'meta' }, ib.node_id ? h('span', { class: 'badge node' }, icon('node'), nodeName(ib.node_id)) : null,
           h('span', { class: 'badge ac' }, ib.protocol.toUpperCase()), net ? h('span', { class: 'badge' }, net) : null,
           sec !== 'none' ? h('span', { class: 'badge ' + (sec === 'reality' ? 'ok' : '') }, sec) : null,
           ib.protocol === 'shadowsocks' ? h('span', { class: 'badge' }, (ib.settings.method || '').replace('2022-blake3-', '')) : null,
@@ -715,7 +724,7 @@ function presetPicker(after) {
   let node = 0;
   const srv = NODES.length ? field(t('server'), h('select', { onchange: (e) => { node = +e.target.value; } },
     h('option', { value: 0 }, t('this_server')), NODES.filter((n) => n.enabled).map((n) => h('option', { value: n.id }, n.name)))) : null;
-  const grid = h('div', { class: 'presets' }, P.map(([k, ic, n, d]) => h('button', { class: 'preset', onclick: () => pick(k) }, h('b', null, icon(ic), t(n), k === 'reality' ? h('span', { class: 'badge ok' }, '★') : null), h('p', null, t(d)))));
+  const grid = h('div', { class: 'presets' }, P.map(([k, ic, n, d]) => h('button', { class: 'preset', onclick: () => pick(k) }, h('b', null, icon(ic), t(n), k === 'reality' ? h('span', { class: 'badge ok', title: t('recommended') }, icon('star')) : null), h('p', null, t(d)))));
   const body = h('div', { class: 'stack' }, srv, grid);
   const m = modal({ title: t('choose_type'), body, wide: true });
   async function pick(kind) {
@@ -914,7 +923,7 @@ async function viewRouting(main) {
     const B = [['foreign', 'globe'], ['bridge', 'route'], ['services', 'zap'], ['simple', 'shield']];
     body.replaceChildren(
       section(t('bundles'), t('bundles_d'), h('div', { class: 'presets' }, B.map(([k, ic]) => h('button', { class: 'preset', onclick: () => bundleDlg(k) },
-        h('b', null, icon(ic), t('b_' + k), k === 'foreign' ? h('span', { class: 'badge ok' }, '★') : null), h('p', null, t('b_' + k + '_d')))))),
+        h('b', null, icon(ic), t('b_' + k), k === 'foreign' ? h('span', { class: 'badge ok', title: t('recommended') }, icon('star')) : null), h('p', null, t('b_' + k + '_d')))))),
       section(t('rules'), null, h('div', { class: 'stack' },
         h('div', null, chk('rt_block_ads', t('r_ads')), chk('block_torrent', t('block_torrent')), chk('rt_block_quic', t('r_quic')), chk('block_private', t('block_private'))),
         field(t('r_ru'), seg([['off', t('r_off')], ['direct', t('r_direct')], ['block', t('r_block')]], s.rt_ru, (v) => { s.rt_ru = v; })),

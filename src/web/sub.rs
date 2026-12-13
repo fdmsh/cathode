@@ -141,26 +141,32 @@ fn page(title: &str, u: &crate::db::User, list: &[(String, String)], sub_url: &s
     format!(
         r#"<!DOCTYPE html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{title}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f8cff'/%3E%3Cpath d='M6.5 10.5C7.1 8.9 8.1 8 10 8h15.5M11.5 8v17M20 8v5.5a5 5 0 0 1-5 5h-3.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='black'/%3E%3Ccircle cx='12.7' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='6.1' r='1.3' fill='white'/%3E%3Ccircle cx='9.4' cy='9.4' r='1.3' fill='white'/%3E%3Ccircle cx='6.1' cy='12.7' r='1.3' fill='white'/%3E%3Ccircle cx='6.1' cy='16.0' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='16.0' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='22.6' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='25.9' cy='16.0' r='1.3' fill='%23ff3b30'/%3E%3Ccircle cx='6.1' cy='19.3' r='1.3' fill='white'/%3E%3Ccircle cx='9.4' cy='22.6' r='1.3' fill='white'/%3E%3Ccircle cx='12.7' cy='25.9' r='1.3' fill='white'/%3E%3Ccircle cx='16.0' cy='25.9' r='1.3' fill='white'/%3E%3Ccircle cx='19.3' cy='25.9' r='1.3' fill='white'/%3E%3C/svg%3E">
 <style>
-:root{{color-scheme:light dark;--bg:#0f1115;--card:#181b22;--tx:#e8eaf0;--mut:#8b93a7;--ac:#4f8cff;--ok:#2fbf71;--bad:#ef5350;--ln:#262a35}}
-@media(prefers-color-scheme:light){{:root{{--bg:#f4f6fa;--card:#fff;--tx:#151821;--mut:#667085;--ln:#e4e7ee}}}}
-*{{box-sizing:border-box}}body{{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}}
-.w{{max-width:520px;margin:0 auto;padding:20px 16px 40px}}h1{{font-size:22px;margin:4px 0 16px}}
-.c{{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:14px}}
+@font-face{{font-family:Dot;src:url(data:font/woff2;base64,{font}) format("woff2");font-display:swap}}
+:root{{color-scheme:dark;--bg:#000;--tx:#fff;--mut:#8a8a8a;--ln:#1f1f1f;--ln2:#2e2e2e;--ac:#fff;--acfg:#000;--red:#ff3b30}}
+@media(prefers-color-scheme:light){{:root{{color-scheme:light;--bg:#fff;--tx:#000;--mut:#707070;--ln:#e8e8e8;--ln2:#d2d2d2;--ac:#000;--acfg:#fff;--red:#d71921}}}}
+*{{box-sizing:border-box}}body{{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);-webkit-font-smoothing:antialiased}}
+.w{{max-width:520px;margin:0 auto;padding:28px 16px 40px}}
+h1{{font:32px/1.1 Dot,ui-monospace,monospace;text-transform:uppercase;letter-spacing:.02em;margin:4px 0 22px;overflow-wrap:anywhere}}
+.lbl{{font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin:0 0 10px}}
+.c{{border:1px solid var(--ln);border-radius:20px;padding:18px;margin-bottom:14px}}
 .row{{display:flex;justify-content:space-between;padding:6px 0;gap:12px}}.row span:first-child{{color:var(--mut)}}
-.ok{{color:var(--ok);font-weight:600}}.bad{{color:var(--bad);font-weight:600}}
-.bar{{height:6px;background:var(--ln);border-radius:4px;overflow:hidden;margin-top:6px}}.bar i{{display:block;height:100%;background:var(--ac)}}
-.qr{{display:flex;justify-content:center}}.qr svg{{width:220px;height:220px;border-radius:10px}}
-.btn,button{{display:inline-block;background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;text-decoration:none;cursor:pointer;margin:4px 4px 0 0}}
-.full{{width:100%;margin:10px 0 0}}.apps{{display:flex;flex-wrap:wrap}}
-.ln{{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--ln)}}.ln:first-of-type{{border-top:0}}
-.ln button{{padding:6px 10px;font-size:13px;margin:0}}.mut{{color:var(--mut);font-size:13px}}
+.st{{font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;padding:2px 9px;border-radius:999px;border:1px solid var(--ac)}}
+.st.ok{{background:var(--ac);color:var(--acfg)}}.st.bad{{background:var(--red);border-color:var(--red);color:#fff}}
+.bar{{height:6px;margin:8px 0 4px;background:radial-gradient(circle,var(--ln2) 1.6px,transparent 2px) 0 50%/7px 6px repeat-x;overflow:hidden}}
+.bar i{{display:block;height:100%;background:radial-gradient(circle,var(--tx) 1.6px,transparent 2px) 0 50%/7px 6px repeat-x}}
+.qr{{display:flex;justify-content:center}}.qr svg{{width:220px;height:220px;border-radius:14px;background:#fff;padding:6px}}
+.btn,button{{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;border:1px solid var(--ln2);border-radius:999px;background:transparent;color:var(--tx);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;margin:6px 6px 0 0}}
+.btn:hover,button:hover{{border-color:var(--tx)}}
+.full{{width:100%;margin:14px 0 0;background:var(--ac);border-color:var(--ac);color:var(--acfg)}}.apps{{display:flex;flex-wrap:wrap}}
+.ln{{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--ln)}}.ln:first-of-type{{border-top:0}}
+.ln span{{overflow-wrap:anywhere}}.ln button{{height:30px;padding:0 12px;font-size:13px;margin:0;flex:none}}.mut{{color:var(--mut);font-size:13px}}
 </style></head><body><div class="w">
 <h1>{title}</h1>
 <div class="c">
 <div class="row"><span>{l_user}</span><b>{name}</b></div>
-<div class="row"><span>{l_status}</span><span class="{scls}">{stxt}</span></div>
+<div class="row"><span>{l_status}</span><span class="st {scls}">{stxt}</span></div>
 <div class="row"><span>{l_traffic}</span><span>{traffic}</span></div>
 <div class="bar"><i style="width:{pctv:.1}%"></i></div>
 <div class="row"><span>{l_expire}</span><span>{expire}</span></div>
@@ -168,12 +174,13 @@ fn page(title: &str, u: &crate::db::User, list: &[(String, String)], sub_url: &s
 <div class="c"><div class="qr">{qr}</div>
 <button class="full" onclick="cp(this)" data-v="{esc_sub}">{l_copy}</button>
 <p class="mut">{l_hint}</p></div>
-<div class="c"><b>{l_apps}</b><div class="apps">{app_btns}</div></div>
-<div class="c"><b>{l_links}</b>{link_rows}</div>
+<div class="c"><p class="lbl">{l_apps}</p><div class="apps">{app_btns}</div></div>
+<div class="c"><p class="lbl">{l_links}</p>{link_rows}</div>
 </div>
 <script>function cp(b){{navigator.clipboard.writeText(b.dataset.v).then(()=>{{const t=b.textContent;b.textContent='✓';setTimeout(()=>b.textContent=t,1200)}})}}</script>
 </body></html>"#,
         lang = if ru { "ru" } else { "en" },
+        font = crate::util::b64(crate::web::assets::DOT_FONT),
         title = html_escape(title),
         name = html_escape(&u.name),
         scls = status.1,
