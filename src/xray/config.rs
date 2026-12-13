@@ -147,6 +147,7 @@ pub fn build(inbounds: &[Inbound], users: &[(User, Vec<i64>)], o: &Opts) -> (Val
     for ib in &enabled {
         ins.push(inbound_json(ib, clients.remove(&ib.id).unwrap_or_default()));
     }
+    ins.extend(o.plan.inbounds.iter().cloned());
 
     let mut direct = json!({"tag": "direct", "protocol": "freedom"});
     if let Some(f) = &o.plan.freedom {

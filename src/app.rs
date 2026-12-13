@@ -55,6 +55,20 @@ pub struct Settings {
     pub rt_dns: String,
     /// exit servers pasted as links, one per line
     pub exit_links: String,
+    /// Telegram admin bot (the token is never sent back to the browser)
+    pub tg_token: String,
+    /// numeric Telegram user IDs allowed to use the bot, comma-separated
+    pub tg_admins: String,
+    pub tg_lang: String,
+    pub tg_api: String,
+    /// reach api.telegram.org through the exit server (for servers where Telegram is blocked)
+    pub tg_via_exit: bool,
+    pub tg_notify_down: bool,
+    pub tg_notify_users: bool,
+    pub tg_notify_logins: bool,
+    pub tg_report: bool,
+    /// UTC hour of the daily report
+    pub tg_report_hour: i64,
 }
 
 impl Default for Settings {
@@ -87,6 +101,16 @@ impl Default for Settings {
             rt_exit_services: vec!["ai".into()],
             rt_dns: "off".into(),
             exit_links: String::new(),
+            tg_token: String::new(),
+            tg_admins: String::new(),
+            tg_lang: "en".into(),
+            tg_api: "https://api.telegram.org".into(),
+            tg_via_exit: false,
+            tg_notify_down: true,
+            tg_notify_users: true,
+            tg_notify_logins: true,
+            tg_report: true,
+            tg_report_hour: 6,
         }
     }
 }
@@ -145,6 +169,23 @@ impl Settings {
         self.rt_dns = pick(&self.rt_dns, &["off", "doh"]);
         self.rt_exit_services.retain(|k| crate::routing::SERVICES.iter().any(|(x, ..)| x == k));
         self.rt_exit_services.dedup();
+        self.tg_token = self.tg_token.trim().to_string();
+        self.tg_admins = self
+            .tg_admins
+            .split([',', ' ', ';', '\n'])
+            .filter(|x| !x.is_empty() && x.parse::<i64>().is_ok())
+            .collect::<Vec<_>>()
+            .join(", ");
+        self.tg_lang = pick(&self.tg_lang, &["en", "ru"]);
+        self.tg_api = self.tg_api.trim().trim_end_matches('/').to_string();
+        if !(self.tg_api.starts_with("https://") || self.tg_api.starts_with("http://")) {
+            self.tg_api = "https://api.telegram.org".into();
+        }
+        self.tg_report_hour = self.tg_report_hour.clamp(0, 23);
+    }
+
+    pub fn tg_admin_ids(&self) -> Vec<i64> {
+        self.tg_admins.split([',', ' ']).filter_map(|x| x.trim().parse().ok()).collect()
     }
 
     pub fn tls_on(&self) -> bool {
@@ -202,11 +243,18 @@ pub struct App {
     node_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
     /// wakes the node supervisor after any change
     pub nodes_notify: Notify,
+    /// events for the Telegram bot (failed logins, …)
+    tg_tx: tokio::sync::mpsc::UnboundedSender<String>,
+    pub tg_rx: Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<String>>>,
+    /// local port of the tunnel to api.telegram.org through the exit server
+    pub tg_port: u16,
 }
 
 impl App {
     pub fn new(db: Db, data_dir: PathBuf, xray: Xray) -> App {
         let settings = Settings::load(&db);
+        let (tg_tx, tg_rx) = tokio::sync::mpsc::unbounded_channel();
+        let tg_port = std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port()).unwrap_or(0);
         App {
             db,
             data_dir,
@@ -226,7 +274,20 @@ impl App {
             node_state: Default::default(),
             node_locks: Default::default(),
             nodes_notify: Notify::new(),
+            tg_tx,
+            tg_rx: Mutex::new(Some(tg_rx)),
+            tg_port,
         }
+    }
+
+    /// Sends an event to the Telegram bot (ignored when the bot is off).
+    pub fn notify(&self, text: String) {
+        let _ = self.tg_tx.send(text);
+    }
+
+    /// Is the Telegram tunnel through the exit server part of the config?
+    pub fn tg_tunnel(&self, s: &Settings, exits: usize) -> bool {
+        s.tg_via_exit && exits > 0 && self.tg_port > 0
     }
 
     /// Client-link address of every enabled node.
@@ -250,7 +311,7 @@ impl App {
             loglevel: &s.xray_loglevel,
             custom_outbounds: Value::Null,
             custom_rules: Value::Null,
-            plan: crate::routing::plan(&s, &[]),
+            plan: crate::routing::plan(&s, &[], 0),
         };
         Ok(config::build(&inbounds, &users, &o).0)
     }
@@ -327,7 +388,7 @@ impl App {
             loglevel: &s.xray_loglevel,
             custom_outbounds: co,
             custom_rules: cr,
-            plan: crate::routing::plan(&s, exits),
+            plan: crate::routing::plan(&s, exits, if self.tg_tunnel(&s, exits.len()) { self.tg_port } else { 0 }),
         };
         Ok(config::build(&inbounds, &users, &o))
     }

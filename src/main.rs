@@ -7,6 +7,8 @@ mod http;
 mod links;
 mod node;
 mod nodes;
+mod png;
+mod tgbot;
 mod linkparse;
 mod routing;
 mod setup;
@@ -263,6 +265,7 @@ async fn run(o: &Opts) -> Result<()> {
     tokio::spawn(app.clone().watch_exits(exit_rx));
     tokio::spawn(extsub::refresh_loop(app.clone()));
     tokio::spawn(nodes::supervisor(app.clone()));
+    tgbot::start(app.clone());
     tokio::spawn(web::serve(app.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

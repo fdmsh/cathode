@@ -94,6 +94,13 @@ ru: {
   node_del_q:'Удалить ноду «{0}»? Xray на ней продолжит работать с последним конфигом, пока вы её не удалите с сервера.',
   node_edit:'Нода «{0}»', last_seen:'На связи', api_addr:'API', server:'Сервер', this_server:'Этот сервер', node_inbounds:'Подключений',
   node_fw:'Порты подключений на ноде должны быть открыты в её файрволе.',
+  s_tg:'Telegram-бот', tg_d:'Управление панелью и уведомления в Telegram. Бот отвечает только администраторам из списка.',
+  tg_token:'Токен бота', tg_token_hint:'Создайте бота у @BotFather и вставьте токен', tg_token_set:'•••••••• задан — оставьте пустым, чтобы не менять',
+  tg_admins:'ID администраторов', tg_admins_hint:'Числовые ID через запятую. Не знаете свой? Напишите боту — он ответит вашим ID.',
+  tg_lang:'Язык бота', tg_notify:'Уведомления', tg_n_down:'Xray или нода перестали работать', tg_n_users:'Пользователь исчерпал лимит или срок',
+  tg_n_logins:'Неудачные входы в панель', tg_n_report:'Ежедневный отчёт в', tg_utc:'ч (UTC)',
+  tg_via_exit:'Связь с Telegram через выходной сервер', tg_via_exit_hint:'Для серверов, где Telegram заблокирован (нужен выходной сервер на странице «Маршрутизация»).',
+  tg_api:'Адрес Bot API', tg_adv:'Дополнительно', tg_test:'Сохранить и отправить тест', tg_test_ok:'Бот @{0} отправил тестовое сообщение', tg_remove:'Удалить токен', tg_removed:'Токен удалён',
 },
 en: {
   dashboard:'Overview', users:'Users', inbounds:'Inbounds', settings:'Settings', logs:'Logs', logout:'Log out',
@@ -183,6 +190,13 @@ en: {
   node_del_q:'Delete the node "{0}"? Its xray keeps running with the last config until you remove pRAY from that server.',
   node_edit:'Node "{0}"', last_seen:'Last seen', api_addr:'API', server:'Server', this_server:'This server', node_inbounds:'Inbounds',
   node_fw:'Inbound ports on the node must be open in its firewall.',
+  s_tg:'Telegram bot', tg_d:'Manage the panel and get notifications in Telegram. The bot answers only the admins listed here.',
+  tg_token:'Bot token', tg_token_hint:'Create a bot with @BotFather and paste its token', tg_token_set:'•••••••• set — leave empty to keep it',
+  tg_admins:'Admin IDs', tg_admins_hint:'Numeric IDs, comma-separated. Don\'t know yours? Message the bot: it replies with your ID.',
+  tg_lang:'Bot language', tg_notify:'Notifications', tg_n_down:'xray or a node stops working', tg_n_users:'A user runs out of traffic or time',
+  tg_n_logins:'Failed panel logins', tg_n_report:'Daily report at', tg_utc:'h (UTC)',
+  tg_via_exit:'Reach Telegram through the exit server', tg_via_exit_hint:'For servers where Telegram is blocked (needs an exit server on the Routing page).',
+  tg_api:'Bot API address', tg_adv:'Advanced', tg_test:'Save and send a test', tg_test_ok:'Bot @{0} sent a test message', tg_remove:'Remove token', tg_removed:'Token removed',
 }};
 const t = (k, ...a) => { let s = (D[LANG] && D[LANG][k]) ?? D.en[k] ?? k; a.forEach((v, i) => { s = s.replace('{' + i + '}', v); }); return s; };
 
@@ -962,6 +976,29 @@ async function viewSettings(main) {
   const old = h('input', { type: 'password', autocomplete: 'current-password' }), nw = h('input', { type: 'password', autocomplete: 'new-password' }), nu = h('input', { placeholder: ME.user });
   const passBtn = h('button', { class: 'btn', onclick: () => busy(passBtn, async () => { await api('password', { body: { old: old.value, new: nw.value, username: nu.value.trim() } }); toast(t('pass_changed')); setTimeout(showLogin, 800); }) }, t('change_pass'));
   const section = (title, ...kids) => h('div', { class: 'card' }, h('h2', null, title), ...kids);
+  function tgSection() {
+    const tok = h('input', { type: 'password', autocomplete: 'off', placeholder: s.tg_token_set ? t('tg_token_set') : '123456789:AA…', oninput: (e) => { s.tg_token = e.target.value; } });
+    const testBtn = h('button', { class: 'btn pri', onclick: () => busy(testBtn, async () => {
+      await api('settings', { method: 'PUT', body: s });
+      const r = await api('telegram/test', { body: {} });
+      toast(t('tg_test_ok', r.bot)); s.tg_token = ''; tok.value = ''; s.tg_token_set = true; tok.placeholder = t('tg_token_set');
+    }) }, t('tg_test'));
+    const rmBtn = s.tg_token_set ? h('button', { class: 'btn danger', onclick: () => busy(rmBtn, async () => {
+      await api('settings', { method: 'PUT', body: { ...s, tg_token: '-' } }); s.tg_token_set = false; tok.placeholder = '123456789:AA…'; toast(t('tg_removed'));
+    }) }, t('tg_remove')) : null;
+    const hour = inp('tg_report_hour', 'number', { min: 0, max: 23, style: 'width:64px;display:inline-block;margin:0 6px;padding:4px 8px' });
+    return section(t('s_tg'), h('p', { class: 'small muted', style: 'margin-top:0' }, t('tg_d')),
+      h('div', { class: 'fgrid' },
+        field(t('tg_token'), tok, t('tg_token_hint')),
+        field(t('tg_admins'), inp('tg_admins', 'text', { placeholder: '123456789' }), t('tg_admins_hint')),
+        field(t('tg_lang'), sel('tg_lang', [['en', 'English'], ['ru', 'Русский']])),
+        h('div', { class: 'full' }, h('div', { class: 'small muted', style: 'margin-bottom:4px' }, t('tg_notify')),
+          chk('tg_notify_down', t('tg_n_down')), chk('tg_notify_users', t('tg_n_users')), chk('tg_notify_logins', t('tg_n_logins')),
+          h('label', { class: 'check', style: 'flex-wrap:wrap' }, h('input', { type: 'checkbox', checked: s.tg_report, onchange: (e) => { s.tg_report = e.target.checked; } }), h('span', { style: 'white-space:nowrap' }, t('tg_n_report'), hour, t('tg_utc')))),
+        h('div', { class: 'full' }, chk('tg_via_exit', t('tg_via_exit')), h('small', { class: 'muted' }, t('tg_via_exit_hint'))),
+        h('details', { class: 'adv full' }, h('summary', null, t('tg_adv')), field(t('tg_api'), inp('tg_api')))),
+      h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, testBtn, rmBtn));
+  }
   main.append(h('div', { class: 'stack' },
     !s.xray_found ? h('div', { class: 'notice' }, t('xray_not_found')) : null,
     section(t('s_server'), h('div', { class: 'fgrid' }, field(t('server_host'), h('div', { class: 'row', style: 'gap:6px' }, hostIn, detectBtn), t('server_host_hint'), 'full'))),
@@ -982,12 +1019,13 @@ async function viewSettings(main) {
         h('p', { class: 'small muted' }, t('custom_hint')),
         h('div', { class: 'stack' }, field(t('custom_outbounds'), ta('custom_outbounds')), field(t('custom_rules'), ta('custom_rules')))))),
     h('div', { class: 'row' }, saveBtn),
+    tgSection(),
     section(t('s_admin'), h('div', { class: 'fgrid' }, field(t('new_login'), nu), h('div'), field(t('old_pass'), old), field(t('new_pass'), nw)), h('div', { style: 'margin-top:12px' }, passBtn)),
     section(t('s_backup'), h('p', { class: 'small muted', style: 'margin-top:0' }, t('backup_d')), h('a', { class: 'btn', href: BASE + 'api/backup' }, t('download_backup'))),
     section(t('info'), h('div', { class: 'kv' },
       h('span', null, t('version')), h('span', null, `pRAY ${ME.version}`),
       h('span', null, t('xray_path')), h('span', { class: 'mono' }, `${s.xray_path} (${s.xray_version})`),
-      h('span', null, t('data_dir')), h('span', { class: 'mono' }, s.data_dir)))));
+      h('span', null, t('data_dir')), h('span', { class: 'mono wrap' }, s.data_dir)))));
 }
 
 // ---------------------------------------------------------------- logs

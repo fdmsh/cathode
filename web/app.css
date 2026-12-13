@@ -188,7 +188,8 @@ pre.log{background:var(--bg);border:1px solid var(--ln);border-radius:10px;paddi
   .side{position:fixed;bottom:0;top:auto;left:0;right:0;width:auto;height:auto;flex-direction:row;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--ln);z-index:40}
   .logo,.side .foot{display:none}
   .nav{flex-direction:row;justify-content:space-around;width:100%}
-  .nav a{flex-direction:column;gap:2px;font-size:10.5px;padding:6px 4px;flex:1;text-align:center}
+  .nav a{flex-direction:column;gap:2px;font-size:10.5px;padding:6px 4px;flex:1;min-width:0;text-align:center}
+  .nav a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .main{padding:16px 12px 90px}
   .fgrid{grid-template-columns:1fr}
   .tbl.users thead{display:none}
@@ -207,3 +208,11 @@ pre.log{background:var(--bg);border:1px solid var(--ln);border-radius:10px;paddi
 .chips{display:flex;flex-wrap:wrap;gap:2px 16px}
 .tbl-wrap{overflow-x:auto}
 .ib .row.between .meta{margin:0}
+/* narrow phones: 7 tabs don't fit with labels, so only the current one is named */
+@media (max-width:640px){
+  .nav a span{display:none}
+  .nav a.on{flex:none;padding:6px 10px}
+  .nav a.on span{display:block}
+  .nav svg{width:20px;height:20px}
+}
+.mono.wrap{overflow-wrap:anywhere}

@@ -106,6 +106,7 @@ pub fn exits(db: &Db, s: &Settings, rejected: &Rejected) -> Vec<Exit> {
 /// Everything routing adds to the config.
 #[derive(Default)]
 pub struct Plan {
+    pub inbounds: Vec<Value>,
     pub outbounds: Vec<Value>,
     pub rules: Vec<Value>,
     pub balancers: Vec<Value>,
@@ -114,7 +115,8 @@ pub struct Plan {
     pub freedom: Option<Value>,
 }
 
-pub fn plan(s: &Settings, exits: &[Exit]) -> Plan {
+/// `tg_port` > 0 adds a local tunnel to api.telegram.org:443 through the exit server.
+pub fn plan(s: &Settings, exits: &[Exit], tg_port: u16) -> Plan {
     let mut p = Plan::default();
     // where "exit" traffic goes: a single server directly, several via a least-ping balancer
     let exit_target: Option<Value> = match exits.len() {
@@ -148,6 +150,14 @@ pub fn plan(s: &Settings, exits: &[Exit]) -> Plan {
     };
     let block = json!({"outboundTag": "block"});
     let direct = json!({"outboundTag": "direct"});
+
+    if let (true, Some(t)) = (tg_port > 0, &exit_target) {
+        p.inbounds.push(json!({
+            "tag": "tg-tunnel", "listen": "127.0.0.1", "port": tg_port, "protocol": "dokodemo-door",
+            "settings": {"address": "api.telegram.org", "port": 443, "network": "tcp"}
+        }));
+        p.rules.push(rule(json!({"inboundTag": ["tg-tunnel"]}), t.clone()));
+    }
 
     if s.block_private {
         p.rules.push(rule(json!({"ip": PRIVATE_NETS}), block.clone()));

@@ -109,6 +109,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route(&p("api/qr"), get(api::qr))
         .route(&p("api/settings"), get(api::settings_get).put(api::settings_put))
         .route(&p("api/detect-ip"), get(api::detect_ip))
+        .route(&p("api/telegram/test"), post(api::telegram_test))
         .route(&p("api/password"), post(api::password))
         .route(&p("api/xray/restart"), post(api::xray_restart))
         .route(&p("api/xray/logs"), get(api::xray_logs))

@@ -75,6 +75,7 @@ pub async fn login(State(app): St, ConnectInfo(addr): ConnectInfo<SocketAddr>, J
             e.1 = now();
         }
         log!("failed login from {ip}");
+        app.notify(format!("login-fail:{ip}"));
         tokio::time::sleep(Duration::from_millis(400)).await;
         return ApiErr(StatusCode::UNAUTHORIZED, "Invalid login or password".into()).into_response();
     }
@@ -709,6 +710,9 @@ pub async fn qr(Query(q): Query<QrQ>) -> Response {
 pub async fn settings_get(State(app): St) -> Json<Value> {
     let s = app.settings();
     let mut v = serde_json::to_value(&s).unwrap();
+    // the bot token is write-only
+    v["tg_token_set"] = (!s.tg_token.is_empty()).into();
+    v["tg_token"] = "".into();
     v["xray_found"] = app.xray.bin.is_file().into();
     v["xray_path"] = app.xray.bin.display().to_string().into();
     v["xray_version"] = app.xray.version.clone().into();
@@ -722,6 +726,13 @@ fn valid_path(p: &str) -> bool {
 
 pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiResult<Json<Value>> {
     let old = app.settings();
+    // empty = keep the current token, "-" = remove it
+    match ns.tg_token.trim() {
+        "" => ns.tg_token = old.tg_token.clone(),
+        "-" => ns.tg_token.clear(),
+        t if !t.contains(':') => return Err(bad("This doesn't look like a bot token (get one from @BotFather)")),
+        _ => {}
+    }
     ns.normalize();
     if !valid_path(&ns.panel_path) || !valid_path(&ns.sub_path) {
         return Err(bad("Paths may contain only Latin letters, digits, - and _"));
@@ -776,6 +787,7 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
         || ns.rt_exit_services != old.rt_exit_services
         || ns.rt_dns != old.rt_dns
         || ns.exit_links != old.exit_links
+        || ns.tg_via_exit != old.tg_via_exit
         || ns.server_host != old.server_host
         || ns.xray_loglevel != old.xray_loglevel
         || ns.custom_outbounds != old.custom_outbounds
@@ -810,6 +822,11 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
         });
     }
     Ok(Json(json!({"ok": true, "web_restart": web_changed, "panel_url": ns.panel_url()})))
+}
+
+pub async fn telegram_test(State(app): St) -> ApiResult<Json<Value>> {
+    let name = crate::tgbot::test(&app).await.map_err(|e| bad(e.0))?;
+    Ok(Json(json!({"ok": true, "bot": name})))
 }
 
 pub async fn detect_ip() -> Json<Value> {

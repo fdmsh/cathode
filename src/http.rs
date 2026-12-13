@@ -58,12 +58,6 @@ impl Resp {
     pub fn ok(&self) -> bool {
         (200..300).contains(&self.status)
     }
-    pub fn text(&self) -> String {
-        String::from_utf8_lossy(&self.body).into_owned()
-    }
-    pub fn json(&self) -> Result<serde_json::Value> {
-        Ok(serde_json::from_slice(&self.body)?)
-    }
 }
 
 pub async fn get(url: &str, o: &Opts) -> Result<Resp> {
