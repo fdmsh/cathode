@@ -21,7 +21,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 
-pub const COOKIE: &str = "pray_sid";
+pub const COOKIE: &str = "cathode_sid";
 
 pub struct ApiErr(pub StatusCode, pub String);
 

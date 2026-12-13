@@ -1,4 +1,4 @@
-//! Node agent (`pray node`): runs xray on another server under the panel's control.
+//! Node agent (`cathode node`): runs xray on another server under the panel's control.
 //!
 //! The panel talks to the node over HTTPS with a bearer token; the node's self-signed
 //! certificate is pinned by its SHA-256 on the panel side. xray's gRPC API never leaves
@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub const KEY_PREFIX: &str = "pray-node:";
+pub const KEY_PREFIX: &str = "cathode-node:";
 
 /// Node identity, stored in `node.json`.
 #[derive(Serialize, Deserialize, Clone, Default)]
@@ -51,7 +51,7 @@ impl Key {
         format!("{KEY_PREFIX}{}", crate::util::b64url(serde_json::to_string(self).unwrap().as_bytes()))
     }
     pub fn decode(s: &str) -> Result<Key> {
-        let body = s.trim().strip_prefix(KEY_PREFIX).ok_or("this is not a node key (it starts with pray-node:)")?;
+        let body = s.trim().strip_prefix(KEY_PREFIX).ok_or("this is not a node key (it starts with cathode-node:)")?;
         let raw = crate::linkparse::b64_any(body).ok_or("the node key is damaged")?;
         let k: Key = serde_json::from_slice(&raw).map_err(|_| Error("the node key is damaged".into()))?;
         if k.host.is_empty() || k.port == 0 || k.token.len() < 16 || k.pin.len() != 64 {
@@ -357,7 +357,7 @@ async fn h_sni(State(n): St, h: HeaderMap, Query(q): Query<SniQ>) -> Response {
     Json(setup::sni_scan(&d).await).into_response()
 }
 
-/// `pray node`: the agent's main loop.
+/// `cathode node`: the agent's main loop.
 pub async fn run(dir: PathBuf, host: Option<String>, port: Option<u16>, xray_bin: Option<String>) -> Result<()> {
     let host = match host {
         Some(h) => Some(h),
@@ -368,7 +368,7 @@ pub async fn run(dir: PathBuf, host: Option<String>, port: Option<u16>, xray_bin
     let (bin, assets) = crate::xray::locate(xray_bin.as_deref()).ok_or("xray not found: install it or pass --xray PATH")?;
     let api_port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
     let (x, mut exit_rx) = Xray::new(bin, assets, &dir, api_port)?;
-    log!("pRAY node {} | xray {} ({})", env!("CARGO_PKG_VERSION"), x.version, x.bin.display());
+    log!("Cathode node {} | xray {} ({})", env!("CARGO_PKG_VERSION"), x.version, x.bin.display());
     let node = Arc::new(Node {
         xray: x,
         dir: dir.clone(),
@@ -426,7 +426,7 @@ pub async fn run(dir: PathBuf, host: Option<String>, port: Option<u16>, xray_bin
         .acceptor(axum_server::tls_rustls::RustlsAcceptor::new(tls).acceptor(crate::web::NoDelay))
         .handle(handle.clone());
     log!("node API: https://{}:{} (listening on {addr})", crate::app::host_for_url(&conf.host), conf.port);
-    log!("connection key (paste it into the panel → Nodes): run `pray node-key` to print it");
+    log!("connection key (paste it into the panel → Nodes): run `cathode node-key` to print it");
     let _ = pin;
     let task = tokio::spawn(async move { srv.serve(app.into_make_service()).await });
 

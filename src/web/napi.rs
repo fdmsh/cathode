@@ -23,7 +23,7 @@ pub async fn list(State(app): St) -> ApiResult<Json<Value>> {
 #[serde(default)]
 pub struct NodeReq {
     name: String,
-    /// connection key printed by `pray node-key`; required when adding
+    /// connection key printed by `cathode node-key`; required when adding
     key: String,
     /// address for client links (defaults to the address in the key)
     host: String,
@@ -52,7 +52,7 @@ pub async fn create(State(app): St, Json(r): Json<NodeReq>) -> ApiResult<Json<Va
     };
     let st = nodes::probe(&n).await.map_err(|e| bad(format!("Can't connect to the node: {e}")))?;
     n.id = app.db.save_node(&n)?;
-    log!("added node \"{}\" ({}:{}, pRAY {})", n.name, n.api_host, n.api_port, st["version"].as_str().unwrap_or("?"));
+    log!("added node \"{}\" ({}:{}, Cathode {})", n.name, n.api_host, n.api_port, st["version"].as_str().unwrap_or("?"));
     app.nodes_notify.notify_one();
     Ok(Json(json!({"ok": true, "id": n.id, "state": st})))
 }

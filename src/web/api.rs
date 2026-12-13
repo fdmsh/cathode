@@ -862,7 +862,7 @@ pub async fn backup(State(app): St) -> ApiResult<Response> {
     let data = tokio::fs::read(&path).await.map_err(|e| bad(e.to_string()))?;
     let _ = tokio::fs::remove_file(&path).await;
     let (y, m, d) = crate::util::civil_from_days(now() / 86400);
-    let name = format!("attachment; filename=\"pray-backup-{y:04}{m:02}{d:02}.db\"");
+    let name = format!("attachment; filename=\"cathode-backup-{y:04}{m:02}{d:02}.db\"");
     Ok((
         [(header::CONTENT_TYPE, "application/octet-stream".to_string()), (header::CONTENT_DISPOSITION, name)],
         data,

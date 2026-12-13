@@ -57,7 +57,7 @@ pub fn locate(explicit: Option<&str>) -> Option<(PathBuf, Option<PathBuf>)> {
             cands.push(d.join("xray"));
         }
     }
-    cands.push("/opt/pray/xray/xray".into());
+    cands.push("/opt/cathode/xray/xray".into());
     cands.push("/usr/local/bin/xray".into());
     cands.push("/usr/bin/xray".into());
     let bin = cands.into_iter().find(|p| p.is_file())?;
@@ -212,7 +212,7 @@ impl Xray {
                 st = child.wait() => {
                     let msg = format!("xray exited: {}", st.map(|s| s.to_string()).unwrap_or_else(|e| e.to_string()));
                     log!("{msg}");
-                    Self::push_log(&logs, format!("[pray] {msg}"));
+                    Self::push_log(&logs, format!("[cathode] {msg}"));
                     {
                         let mut s = status.write().unwrap();
                         s.running = false;

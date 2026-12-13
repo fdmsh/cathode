@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# pRAY — install on a fresh VPS with one command.
+# Cathode — install on a fresh VPS with one command.
 #
 #   bash install.sh                 install / upgrade
 #   bash install.sh --host 1.2.3.4  set the public address manually
-#   bash install.sh --uninstall     remove (data in /var/lib/pray is kept)
+#   bash install.sh --uninstall     remove (data in /var/lib/cathode is kept)
 #   bash install.sh --uninstall --purge   remove together with the data
-#   bash install.sh --node          install as a NODE: xray managed by a pRAY panel
+#   bash install.sh --node          install as a NODE: xray managed by a Cathode panel
 #                                   on another server (prints a key for the panel)
 #
 # Options: --port N (panel port, or node API port), --xray-version vX.Y.Z, --xray-zip FILE (offline),
-#          --bin FILE (pray binary), --no-bbr, --no-firewall
+#          --bin FILE (cathode binary), --no-bbr, --no-firewall
 set -euo pipefail
 
-APP=pray
-OPT=/opt/pray
-DATA=/var/lib/pray
-UNIT=/etc/systemd/system/pray.service
+APP=cathode
+OPT=/opt/cathode
+DATA=/var/lib/cathode
+UNIT=/etc/systemd/system/cathode.service
 
 c_ok() { printf '\033[32m%s\033[0m\n' "$*"; }
 c_info() { printf '\033[36m• %s\033[0m\n' "$*"; }
@@ -42,9 +42,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-SVC=pray OTHER=pray-node
+SVC=cathode OTHER=cathode-node
 if [ "$NODE" = 1 ]; then
-  DATA=/var/lib/pray-node UNIT=/etc/systemd/system/pray-node.service SVC=pray-node OTHER=pray
+  DATA=/var/lib/cathode-node UNIT=/etc/systemd/system/cathode-node.service SVC=cathode-node OTHER=cathode
 fi
 
 [ "$(id -u)" = 0 ] || die "run as root: sudo bash $0"
@@ -55,12 +55,12 @@ if [ "$UNINSTALL" = 1 ]; then
   rm -f "$UNIT"
   systemctl daemon-reload || true
   # the binary, xray and the CLI are shared with the other role, if it is installed here
-  if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -rf "$OPT" /usr/local/bin/pray; fi
+  if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -rf "$OPT" /usr/local/bin/cathode; fi
   if [ "$PURGE" = 1 ]; then
     rm -rf "$DATA"
-    if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -f /etc/sysctl.d/99-pray-bbr.conf; userdel pray 2>/dev/null || true; fi
-    c_ok "pRAY ($SVC) removed together with its data"
-  else c_ok "pRAY ($SVC) removed. Data is kept in $DATA (to delete it: --uninstall --purge)"; fi
+    if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -f /etc/sysctl.d/99-cathode-bbr.conf; userdel cathode 2>/dev/null || true; fi
+    c_ok "Cathode ($SVC) removed together with its data"
+  else c_ok "Cathode ($SVC) removed. Data is kept in $DATA (to delete it: --uninstall --purge)"; fi
   exit 0
 fi
 
@@ -85,21 +85,21 @@ fi
 # ---------- panel binary ----------
 HERE="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "$BIN" ]; then
-  for f in "$HERE/pray" "$HERE/dist/pray" "./pray"; do [ -f "$f" ] && BIN="$f" && break; done
+  for f in "$HERE/cathode" "$HERE/dist/cathode" "./cathode"; do [ -f "$f" ] && BIN="$f" && break; done
 fi
-[ -n "$BIN" ] && [ -f "$BIN" ] || die "pray binary not found (put it next to this script or pass --bin)"
+[ -n "$BIN" ] && [ -f "$BIN" ] || die "cathode binary not found (put it next to this script or pass --bin)"
 if ! "$BIN" version >/dev/null 2>&1; then die "binary $BIN does not run on this system (wrong architecture?)"; fi
 
 UPGRADE=0
-[ -f "$DATA/pray.db" ] && UPGRADE=1
+[ -f "$DATA/cathode.db" ] && UPGRADE=1
 [ "$NODE" = 1 ] && [ -f "$DATA/node.json" ] && UPGRADE=1
 
-id pray >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin pray 2>/dev/null || useradd -r -d "$DATA" -s /sbin/nologin pray
+id cathode >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin cathode 2>/dev/null || useradd -r -d "$DATA" -s /sbin/nologin cathode
 install -d -m 755 "$OPT" "$OPT/xray"
-install -d -o pray -g pray -m 700 "$DATA"
+install -d -o cathode -g cathode -m 700 "$DATA"
 systemctl stop "$SVC" 2>/dev/null || true
-install -m 755 "$BIN" "$OPT/pray"
-c_ok "✔ panel: $("$OPT/pray" version)"
+install -m 755 "$BIN" "$OPT/cathode"
+c_ok "✔ panel: $("$OPT/cathode" version)"
 
 # ---------- xray-core ----------
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -132,26 +132,26 @@ if [ -f "$TMP/xray.zip" ]; then
 fi
 c_ok "✔ $("$OPT/xray/xray" version | head -1 | cut -d' ' -f1-2)"
 
-# ---------- CLI wrapper (always runs as user pray so database ownership stays correct) ----------
-cat > /usr/local/bin/pray <<'EOF'
+# ---------- CLI wrapper (always runs as user cathode so database ownership stays correct) ----------
+cat > /usr/local/bin/cathode <<'EOF'
 #!/bin/sh
-export PRAY_DATA=/var/lib/pray
-export PRAY_NODE_DATA=/var/lib/pray-node
+export CATHODE_DATA=/var/lib/cathode
+export CATHODE_NODE_DATA=/var/lib/cathode-node
 if [ "$(id -u)" = 0 ]; then
-  if command -v runuser >/dev/null 2>&1; then exec runuser -u pray -- /opt/pray/pray "$@"; fi
-  exec su -s /bin/sh pray -c '/opt/pray/pray "$@"' -- sh "$@"
+  if command -v runuser >/dev/null 2>&1; then exec runuser -u cathode -- /opt/cathode/cathode "$@"; fi
+  exec su -s /bin/sh cathode -c '/opt/cathode/cathode "$@"' -- sh "$@"
 fi
-exec /opt/pray/pray "$@"
+exec /opt/cathode/cathode "$@"
 EOF
-chmod 755 /usr/local/bin/pray
+chmod 755 /usr/local/bin/cathode
 
 # ---------- systemd ----------
 if [ "$NODE" = 1 ]; then
-  DESC="pRAY node — xray managed by a pRAY panel"
-  EXEC="$OPT/pray node --data $DATA --xray $OPT/xray/xray"
+  DESC="Cathode node — xray managed by a Cathode panel"
+  EXEC="$OPT/cathode node --data $DATA --xray $OPT/xray/xray"
 else
-  DESC="pRAY — Xray panel"
-  EXEC="$OPT/pray run --xray $OPT/xray/xray"
+  DESC="Cathode — Xray panel"
+  EXEC="$OPT/cathode run --xray $OPT/xray/xray"
 fi
 cat > "$UNIT" <<EOF
 [Unit]
@@ -160,9 +160,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=pray
-Group=pray
-Environment=PRAY_DATA=$DATA
+User=cathode
+Group=cathode
+Environment=CATHODE_DATA=$DATA
 ExecStart=$EXEC
 Restart=always
 RestartSec=3
@@ -187,11 +187,11 @@ if [ "$BBR" = 1 ]; then
   # on LXC/OpenVZ the kernel is shared and sysctl is unavailable — just skip it
   if [ "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)" != bbr ] &&
      { grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || modprobe tcp_bbr 2>/dev/null; }; then
-    printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > /etc/sysctl.d/99-pray-bbr.conf
-    if sysctl -q -p /etc/sysctl.d/99-pray-bbr.conf >/dev/null 2>&1; then
+    printf 'net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n' > /etc/sysctl.d/99-cathode-bbr.conf
+    if sysctl -q -p /etc/sysctl.d/99-cathode-bbr.conf >/dev/null 2>&1; then
       c_ok "✔ BBR enabled (faster TCP)"
     else
-      rm -f /etc/sysctl.d/99-pray-bbr.conf; c_warn "could not enable BBR (virtualization without kernel access) — skipping"
+      rm -f /etc/sysctl.d/99-cathode-bbr.conf; c_warn "could not enable BBR (virtualization without kernel access) — skipping"
     fi
   fi
 fi
@@ -206,12 +206,12 @@ if [ "$NODE" = 1 ]; then
     ip="$(curl -fsS4 --max-time 8 https://api.ipify.org 2>/dev/null || curl -fsS4 --max-time 8 https://ifconfig.me 2>/dev/null || true)"
     [ -n "$ip" ] && args+=(--host "$ip")
   fi
-  NODE_KEY="$(/usr/local/bin/pray "${args[@]}")"
+  NODE_KEY="$(/usr/local/bin/cathode "${args[@]}")"
 elif [ "$UPGRADE" = 0 ]; then
   args=(init --xray "$OPT/xray/xray")
   [ -n "$HOST" ] && args+=(--host "$HOST")
   [ -n "$PORT" ] && args+=(--port "$PORT")
-  /usr/local/bin/pray "${args[@]}" | tee "$TMP/init.txt"
+  /usr/local/bin/cathode "${args[@]}" | tee "$TMP/init.txt"
 else
   c_info "existing installation found — upgrading without changing settings"
 fi
@@ -221,7 +221,7 @@ if [ "$FW" = 1 ]; then
   if [ "$NODE" = 1 ]; then
     PORTS="$(grep -o '"port": *[0-9]*' "$DATA/node.json" | grep -o '[0-9]*$' || true)"
   else
-    PORTS="$(/usr/local/bin/pray ports 2>/dev/null || true)"
+    PORTS="$(/usr/local/bin/cathode ports 2>/dev/null || true)"
   fi
   if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
     for p in $PORTS; do ufw allow "$p" >/dev/null 2>&1 || c_warn "ufw: failed to open port $p"; done; c_ok "✔ opened ports in ufw: $PORTS"
@@ -244,12 +244,12 @@ if [ "$NODE" = 1 ]; then
   echo
   echo "$NODE_KEY"
   echo
-  echo "Keep the key secret: it gives control over this node. Print it again: pray node-key"
+  echo "Keep the key secret: it gives control over this node. Print it again: cathode node-key"
   echo "Inbound ports you create on this node must be open in the server's firewall."
-  echo "Commands: pray node-key | systemctl restart pray-node | journalctl -u pray-node -f"
+  echo "Commands: cathode node-key | systemctl restart cathode-node | journalctl -u cathode-node -f"
   exit 0
 fi
-if [ "$UPGRADE" = 1 ]; then /usr/local/bin/pray info; fi
+if [ "$UPGRADE" = 1 ]; then /usr/local/bin/cathode info; fi
 echo
-echo "Commands: pray info | pray reset-admin | systemctl restart pray | journalctl -u pray -f"
+echo "Commands: cathode info | cathode reset-admin | systemctl restart cathode | journalctl -u cathode -f"
 echo "Upgrade: put the new binary next to install.sh and run it again"

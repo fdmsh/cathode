@@ -84,7 +84,7 @@ async fn call(app: &App, s: &Settings, method: &str, body: Value, timeout: u64) 
 
 /// Sends a file (sendPhoto / sendDocument) as multipart/form-data.
 async fn upload(app: &App, s: &Settings, method: &str, field: &str, chat: i64, file: &str, data: Vec<u8>, caption: &str) -> Result<Value> {
-    let b = format!("----pray{}", rand_str(16));
+    let b = format!("----cathode{}", rand_str(16));
     let mut body = Vec::with_capacity(data.len() + 512);
     for (k, v) in [("chat_id", chat.to_string()), ("caption", caption.to_string()), ("parse_mode", "HTML".to_string())] {
         body.extend_from_slice(format!("--{b}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").as_bytes());
@@ -175,7 +175,7 @@ pub async fn test(app: &App) -> Result<String> {
     let me = call(app, &s, "getMe", json!({}), 20).await.map_err(|e| Error(format!("Telegram: {e}")))?;
     let name = me["username"].as_str().unwrap_or("").to_string();
     for id in s.tg_admin_ids() {
-        send(app, &s, id, tr(&s, "✅ pRAY bot is connected. Send /menu", "✅ Бот pRAY подключён. Отправьте /menu"))
+        send(app, &s, id, tr(&s, "✅ Cathode bot is connected. Send /menu", "✅ Бот Cathode подключён. Отправьте /menu"))
             .await
             .map_err(|e| Error(format!("{e} (chat {id}: has this user pressed Start in the bot?)")))?;
     }
@@ -208,7 +208,7 @@ fn main_screen(app: &App, s: &Settings) -> (String, Kb) {
     };
     let ru = s.tg_lang == "ru";
     let mut t = format!(
-        "<b>pRAY</b> · xray {} {}\n\n👥 {} {total} · {} {active} · {} <b>{online}</b>\n",
+        "<b>Cathode</b> · xray {} {}\n\n👥 {} {total} · {} {active} · {} <b>{online}</b>\n",
         app.xray.version,
         if xs.running { "🟢" } else { "🔴" },
         if ru { "Пользователей" } else { "Users" },
@@ -670,7 +670,7 @@ async fn on_callback(app: &App, s: &Settings, bot: &Mutex<Bot>, chat: i64, msg: 
             let _ = std::fs::remove_file(&path);
             res?;
             let (y, m, d) = civil_from_days(now() / 86400);
-            let file = format!("pray-{y}{m:02}{d:02}.db");
+            let file = format!("cathode-{y}{m:02}{d:02}.db");
             upload(app, s, "sendDocument", "document", chat, &file, data?, tr(s, "💾 Database backup. Keep it private: it holds every key.", "💾 Бэкап базы. Храните в секрете: в нём все ключи.")).await?;
         }
         _ => {}
@@ -777,7 +777,7 @@ async fn on_update(app: &App, s: &Settings, bot: &Mutex<Bot>, u: &Value) -> Resu
         if !admins.contains(&from) {
             // tell a stranger their ID once, so the owner can add it in the panel
             if bot.lock().unwrap().told.insert(from) {
-                let t = format!("⛔ {}\nID: <code>{from}</code>", tr(s, "Access denied. To manage the panel, add this ID in pRAY → Settings → Telegram.", "Нет доступа. Чтобы управлять панелью, добавьте этот ID в pRAY → Настройки → Telegram."));
+                let t = format!("⛔ {}\nID: <code>{from}</code>", tr(s, "Access denied. To manage the panel, add this ID in Cathode → Settings → Telegram.", "Нет доступа. Чтобы управлять панелью, добавьте этот ID в Cathode → Настройки → Telegram."));
                 let _ = send(app, s, chat, &t).await;
             }
             return Ok(());

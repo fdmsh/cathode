@@ -1,11 +1,11 @@
 services:
-  pray:
+  cathode:
     build: .
-    image: pray:latest
-    container_name: pray
+    image: cathode:latest
+    container_name: cathode
     restart: unless-stopped
     network_mode: host        # xray must listen on the server's ports directly
     volumes:
       - ./data:/data
     # environment:
-    #   - PRAY_DATA=/data
+    #   - CATHODE_DATA=/data

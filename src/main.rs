@@ -1,4 +1,4 @@
-//! pRAY — a fast, lightweight Xray management panel.
+//! Cathode — a fast, lightweight Xray management panel.
 
 mod app;
 mod db;
@@ -24,9 +24,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use util::{rand_lower, rand_str, Result};
 
-const HELP: &str = "pRAY — a fast panel for Xray
+const HELP: &str = "Cathode — a fast panel for Xray
 
-Usage: pray [command] [options]
+Usage: cathode [command] [options]
 
 Commands:
   run            start the panel (default). Everything is set up automatically on first run
@@ -36,13 +36,13 @@ Commands:
   set k=v ...    change a setting (panel_port, panel_path, server_host, sub_path, panel_tls ...)
   ports          panel and inbound ports (for the firewall)
   sni-scan [domains...]  test domains for Reality camouflage from this server
-  node           run as a node: xray managed by a pRAY panel on another server
+  node           run as a node: xray managed by a Cathode panel on another server
   node-key       print this node's connection key (paste it into the panel → Nodes)
   version        print version
 
 Options:
-  --data DIR       data directory (default: /var/lib/pray as root, ./data otherwise;
-                   or the PRAY_DATA variable; for `node`: /var/lib/pray-node, ./node-data)
+  --data DIR       data directory (default: /var/lib/cathode as root, ./data otherwise;
+                   or the CATHODE_DATA variable; for `node`: /var/lib/cathode-node, ./node-data)
   --host ADDR      public IP/domain of the server (detected automatically by default)
   --port N         panel port (random by default)
   --user NAME      admin login (init/reset-admin)
@@ -80,6 +80,7 @@ fn parse_args() -> Opts {
             "--no-inbound" => o.no_inbound = true,
             "--force" => o.force = true,
             "-h" | "--help" => o.cmd = "help".into(),
+            "-v" | "--version" => o.cmd = "version".into(),
             _ if o.cmd.is_empty() && !a.starts_with('-') => o.cmd = a,
             _ => o.rest.push(a),
         }
@@ -94,13 +95,13 @@ fn node_dir(o: &Opts) -> PathBuf {
     if let Some(d) = &o.data {
         return d.into();
     }
-    if let Ok(d) = std::env::var("PRAY_NODE_DATA") {
+    if let Ok(d) = std::env::var("CATHODE_NODE_DATA") {
         if !d.is_empty() {
             return d.into();
         }
     }
     if unsafe { libc::geteuid() } == 0 {
-        "/var/lib/pray-node".into()
+        "/var/lib/cathode-node".into()
     } else {
         "./node-data".into()
     }
@@ -110,13 +111,13 @@ fn data_dir(o: &Opts) -> PathBuf {
     if let Some(d) = &o.data {
         return d.into();
     }
-    if let Ok(d) = std::env::var("PRAY_DATA") {
+    if let Ok(d) = std::env::var("CATHODE_DATA") {
         if !d.is_empty() {
             return d.into();
         }
     }
     if unsafe { libc::geteuid() } == 0 {
-        "/var/lib/pray".into()
+        "/var/lib/cathode".into()
     } else {
         "./data".into()
     }
@@ -128,8 +129,8 @@ fn open_db(dir: &std::path::Path) -> Result<Db> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
     }
-    let db = Db::open(&dir.join("pray.db"))?;
-    xray::set_private(&dir.join("pray.db"));
+    let db = Db::open(&dir.join("cathode.db"))?;
+    xray::set_private(&dir.join("cathode.db"));
     Ok(db)
 }
 
@@ -149,13 +150,13 @@ fn print_info(db: &Db, password: Option<&str>) {
     let s = Settings::load(db);
     let line = "─".repeat(60);
     println!("\n{line}");
-    println!("  pRAY panel");
+    println!("  Cathode panel");
     println!("{line}");
     println!("  URL:      {}", s.panel_url());
     println!("  Login:    {}", s.admin_user);
     match password {
         Some(p) => println!("  Password: {p}"),
-        None => println!("  Password: (hidden; get a new one with `pray reset-admin`)"),
+        None => println!("  Password: (hidden; get a new one with `cathode reset-admin`)"),
     }
     if s.tls_on() && s.panel_tls == "self" {
         println!("\n  The certificate is self-signed: your browser will warn you once —");
@@ -178,11 +179,11 @@ fn print_info(db: &Db, password: Option<&str>) {
 async fn init(dir: &std::path::Path, o: &Opts) -> Result<()> {
     let db = open_db(dir)?;
     if db.get("initialized").is_some() && !o.force {
-        println!("The panel is already set up ({}). To set it up again: pray init --force", dir.display());
+        println!("The panel is already set up ({}). To set it up again: cathode init --force", dir.display());
         print_info(&db, None);
         return Ok(());
     }
-    println!("Setting up pRAY…");
+    println!("Setting up Cathode…");
     let mut s = Settings::default();
     s.server_host = match &o.host {
         Some(h) => h.clone(),
@@ -256,7 +257,7 @@ async fn run(o: &Opts) -> Result<()> {
     }
     let api_port = std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
     let (x, exit_rx) = xray::Xray::new(bin, assets, &dir, api_port)?;
-    log!("pRAY {} | xray {} ({})", env!("CARGO_PKG_VERSION"), x.version, x.bin.display());
+    log!("Cathode {} | xray {} ({})", env!("CARGO_PKG_VERSION"), x.version, x.bin.display());
     let app = Arc::new(App::new(db, dir, x));
     if let Err(e) = app.apply_all().await {
         log!("xray is not running: {e}");
@@ -316,7 +317,7 @@ fn set_cmd(o: &Opts) -> Result<()> {
     for (k, v) in changed {
         println!("{k} = {v}");
     }
-    println!("Done. Restart the panel: systemctl restart pray");
+    println!("Done. Restart the panel: systemctl restart cathode");
     Ok(())
 }
 
@@ -363,7 +364,7 @@ async fn main() {
             Ok(())
         }
         "version" | "-v" | "--version" => {
-            println!("pray {}", env!("CARGO_PKG_VERSION"));
+            println!("cathode {}", env!("CARGO_PKG_VERSION"));
             Ok(())
         }
         _ => {

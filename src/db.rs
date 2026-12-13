@@ -84,7 +84,7 @@ const MIGRATIONS: &[&str] = &[
 ALTER TABLE inbounds ADD COLUMN node_id INTEGER NOT NULL DEFAULT 0;"#,
 ];
 
-/// A server running `pray node`, managed by this panel.
+/// A server running `cathode node`, managed by this panel.
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(default)]
 pub struct Node {

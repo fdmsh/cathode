@@ -84,7 +84,7 @@ impl Default for Settings {
             server_host: String::new(),
             sub_path: "/sub/".into(),
             sub_base_url: String::new(),
-            sub_title: "pRAY VPN".into(),
+            sub_title: "Cathode VPN".into(),
             sub_update_hours: 12,
             sub_support_url: String::new(),
             stats_interval: 10,

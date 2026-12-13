@@ -141,7 +141,7 @@ async fn once(method: Method, url: &str, ctype: Option<&str>, body: Bytes, o: &O
         .header("host", host_hdr)
         .header("accept", "*/*");
     if !o.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("user-agent")) {
-        rb = rb.header("user-agent", concat!("pRAY/", env!("CARGO_PKG_VERSION")));
+        rb = rb.header("user-agent", concat!("Cathode/", env!("CARGO_PKG_VERSION")));
     }
     if let Some(ct) = ctype {
         rb = rb.header("content-type", ct);

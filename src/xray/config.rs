@@ -34,7 +34,7 @@ pub fn ss2022_key_len(method: &str) -> usize {
 
 /// A user's Shadowsocks 2022 key is derived from their secret.
 pub fn ss2022_user_key(secret: &str, method: &str) -> String {
-    let h = Sha256::digest(format!("pray-ss2022:{secret}").as_bytes());
+    let h = Sha256::digest(format!("cathode-ss2022:{secret}").as_bytes());
     crate::util::b64(&h[..ss2022_key_len(method)])
 }
 

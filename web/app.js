@@ -4,11 +4,11 @@ const BASE = document.documentElement.dataset.base || '/';
 const $ = (s, r = document) => r.querySelector(s);
 
 // ---------------------------------------------------------------- i18n
-let LANG = localStorage.getItem('pray.lang') || 'en';
+let LANG = localStorage.getItem('cathode.lang') || 'en';
 const D = {
 ru: {
   dashboard:'Обзор', users:'Пользователи', inbounds:'Подключения', settings:'Настройки', logs:'Журнал', logout:'Выйти',
-  login:'Логин', password:'Пароль', sign_in:'Войти', login_hint:'Данные для входа выводятся при установке. Забыли пароль? На сервере: pray reset-admin',
+  login:'Логин', password:'Пароль', sign_in:'Войти', login_hint:'Данные для входа выводятся при установке. Забыли пароль? На сервере: cathode reset-admin',
   theme:'Тема', lang:'English',
   save:'Сохранить', cancel:'Отмена', close:'Закрыть', del:'Удалить', edit:'Изменить', add:'Добавить', create:'Создать', copy:'Копировать', copied:'Скопировано',
   confirm:'Подтвердите действие', yes:'Да', saved:'Сохранено', loading:'Загрузка…', error:'Ошибка',
@@ -87,8 +87,8 @@ ru: {
   ext_edit:'Подписка «{0}»', enabled_l:'Включена',
   nodes:'Ноды', node_add:'Добавить ноду', node_none:'Нод пока нет',
   node_d:'Нода — ещё один сервер с xray под управлением этой панели. Пользователи общие, трафик и онлайн считаются здесь.',
-  node_step1:'1. Скопируйте архив pRAY на новый сервер и выполните там:', node_step2:'2. Вставьте ключ, который он выведет:',
-  node_key:'Ключ подключения', node_key_ph:'pray-node:…', node_host:'Адрес для ссылок клиентов', node_host_hint:'IP или домен ноды. Пусто — адрес из ключа',
+  node_step1:'1. Скопируйте архив Cathode на новый сервер и выполните там:', node_step2:'2. Вставьте ключ, который он выведет:',
+  node_key:'Ключ подключения', node_key_ph:'cathode-node:…', node_host:'Адрес для ссылок клиентов', node_host_hint:'IP или домен ноды. Пусто — адрес из ключа',
   node_rekey:'Новый ключ (только если ноду переустановили)', node_connect:'Подключить', node_added:'Нода подключена',
   node_online:'на связи', node_offline:'нет связи', node_disabled:'отключена', node_sync:'Синхронизировать', node_synced:'Конфиг отправлен',
   node_del_q:'Удалить ноду «{0}»? Xray на ней продолжит работать с последним конфигом, пока вы её не удалите с сервера.',
@@ -104,7 +104,7 @@ ru: {
 },
 en: {
   dashboard:'Overview', users:'Users', inbounds:'Inbounds', settings:'Settings', logs:'Logs', logout:'Log out',
-  login:'Username', password:'Password', sign_in:'Sign in', login_hint:'Credentials are printed during install. Forgot? On the server run: pray reset-admin',
+  login:'Username', password:'Password', sign_in:'Sign in', login_hint:'Credentials are printed during install. Forgot? On the server run: cathode reset-admin',
   theme:'Theme', lang:'Русский',
   save:'Save', cancel:'Cancel', close:'Close', del:'Delete', edit:'Edit', add:'Add', create:'Create', copy:'Copy', copied:'Copied',
   confirm:'Please confirm', yes:'Yes', saved:'Saved', loading:'Loading…', error:'Error',
@@ -183,11 +183,11 @@ en: {
   ext_edit:'Subscription "{0}"', enabled_l:'Enabled',
   nodes:'Nodes', node_add:'Add node', node_none:'No nodes yet',
   node_d:'A node is another server running xray under this panel. Users are shared; traffic and online status are counted here.',
-  node_step1:'1. Copy the pRAY archive to the new server and run there:', node_step2:'2. Paste the key it prints:',
-  node_key:'Connection key', node_key_ph:'pray-node:…', node_host:'Address for client links', node_host_hint:'The node\'s IP or domain. Empty: the address from the key',
+  node_step1:'1. Copy the Cathode archive to the new server and run there:', node_step2:'2. Paste the key it prints:',
+  node_key:'Connection key', node_key_ph:'cathode-node:…', node_host:'Address for client links', node_host_hint:'The node\'s IP or domain. Empty: the address from the key',
   node_rekey:'New key (only if the node was reinstalled)', node_connect:'Connect', node_added:'Node connected',
   node_online:'online', node_offline:'offline', node_disabled:'disabled', node_sync:'Sync', node_synced:'Config sent',
-  node_del_q:'Delete the node "{0}"? Its xray keeps running with the last config until you remove pRAY from that server.',
+  node_del_q:'Delete the node "{0}"? Its xray keeps running with the last config until you remove Cathode from that server.',
   node_edit:'Node "{0}"', last_seen:'Last seen', api_addr:'API', server:'Server', this_server:'This server', node_inbounds:'Inbounds',
   node_fw:'Inbound ports on the node must be open in its firewall.',
   s_tg:'Telegram bot', tg_d:'Manage the panel and get notifications in Telegram. The bot answers only the admins listed here.',
@@ -239,10 +239,10 @@ const I = {
   route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
 };
-// logo: a π-style "p" + RAY → pRAY
-const LOGO_D = 'M6.5 10.5C7.1 8.9 8.1 8 10 8h15.5M11.5 8v17M20 8v5.5a5 5 0 0 1-5 5h-3.5';
-const logo = () => h('div', { class: 'logo', role: 'img', 'aria-label': 'pRAY' },
-  h('span', { class: 'wm', 'aria-hidden': 'true', html: `<svg viewBox="4.8 6.2 22.6 20.8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${LOGO_D}"/></svg>RAY` }));
+// logo: a "C" with a ray coming out of its centre: a cathode ray
+const LOGO_SVG = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M21.2 9.4A9.5 9.5 0 1 0 21.2 22.6"/><path d="M14.5 16H29"/><circle cx="14.5" cy="16" r="2.6" fill="currentColor" stroke="none"/></svg>';
+const logo = () => h('div', { class: 'logo', role: 'img', 'aria-label': 'Cathode' },
+  h('span', { class: 'wm', 'aria-hidden': 'true', html: `${LOGO_SVG}Cathode` }));
 const icon = (n, cls) => h('span', { class: 'ic' + (cls ? ' ' + cls : ''), style: 'display:inline-flex', html: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>` });
 
 // ---------------------------------------------------------------- format
@@ -337,11 +337,11 @@ const statusBadge = (s) => h('span', { class: 'badge ' + ({ active: 'ok', expire
 // ---------------------------------------------------------------- shell & routing
 let ME = null, cleanup = null, MAIN = null;
 const ROUTES = [['dashboard', 'dash'], ['users', 'users'], ['inbounds', 'inb'], ['nodes', 'node'], ['routing', 'route'], ['settings', 'set'], ['logs', 'log']];
-function setTheme(tm) { if (tm === 'auto') { delete document.documentElement.dataset.theme; } else document.documentElement.dataset.theme = tm; localStorage.setItem('pray.theme', tm); }
+function setTheme(tm) { if (tm === 'auto') { delete document.documentElement.dataset.theme; } else document.documentElement.dataset.theme = tm; localStorage.setItem('cathode.theme', tm); }
 function shell() {
-  const cur = localStorage.getItem('pray.theme') || 'auto';
+  const cur = localStorage.getItem('cathode.theme') || 'auto';
   const nextTheme = { auto: 'dark', dark: 'light', light: 'auto' };
-  const themeBtn = h('button', { class: 'btn ghost sm', onclick: () => { const n = nextTheme[localStorage.getItem('pray.theme') || 'auto']; setTheme(n); themeBtn.lastChild.textContent = ' ' + t('theme') + ': ' + n; } }, icon('moon'), ' ' + t('theme') + ': ' + cur);
+  const themeBtn = h('button', { class: 'btn ghost sm', onclick: () => { const n = nextTheme[localStorage.getItem('cathode.theme') || 'auto']; setTheme(n); themeBtn.lastChild.textContent = ' ' + t('theme') + ': ' + n; } }, icon('moon'), ' ' + t('theme') + ': ' + cur);
   const nav = h('nav', { class: 'nav' }, ROUTES.map(([r, ic]) => h('a', { href: '#/' + r, 'data-r': r }, icon(ic), h('span', null, t(r)))));
   MAIN = h('main', { class: 'main' });
   app.replaceChildren(h('div', { class: 'layout' },
@@ -350,9 +350,9 @@ function shell() {
       nav,
       h('div', { class: 'foot' },
         themeBtn,
-        h('button', { class: 'btn ghost sm', onclick: () => { LANG = LANG === 'ru' ? 'en' : 'ru'; localStorage.setItem('pray.lang', LANG); document.documentElement.lang = LANG; shell(); route(); } }, icon('globe'), ' ' + t('lang')),
+        h('button', { class: 'btn ghost sm', onclick: () => { LANG = LANG === 'ru' ? 'en' : 'ru'; localStorage.setItem('cathode.lang', LANG); document.documentElement.lang = LANG; shell(); route(); } }, icon('globe'), ' ' + t('lang')),
         h('button', { class: 'btn ghost sm', onclick: async () => { await api('logout', { body: {} }).catch(() => {}); showLogin(); } }, icon('out'), ' ' + t('logout')),
-        h('div', { class: 'tiny muted', style: 'padding:4px 10px' }, `pRAY ${ME.version} · xray ${ME.xray}`))),
+        h('div', { class: 'tiny muted', style: 'padding:4px 10px' }, `Cathode ${ME.version} · xray ${ME.xray}`))),
     MAIN));
 }
 function route() {
@@ -785,7 +785,7 @@ function inboundForm(ib, after, openAdv) {
 }
 
 // ---------------------------------------------------------------- nodes
-const INSTALL_NODE = 'tar xzf pray-*-linux-amd64.tar.gz && cd pray && sudo bash install.sh --node';
+const INSTALL_NODE = 'tar xzf cathode-*-linux-amd64.tar.gz && cd cathode && sudo bash install.sh --node';
 function viewNodes(main) {
   const list = h('div', { class: 'grid ibs' });
   main.append(h('div', { class: 'top' }, h('h1', null, t('nodes')), h('button', { class: 'btn pri', onclick: () => addNode() }, icon('plus'), t('node_add'))), list);
@@ -830,7 +830,7 @@ function viewNodes(main) {
       return h('div', { class: 'card ib' },
         h('div', { class: 'row between' }, h('h3', null, icon('node'), n.name), badge),
         st.error && n.enabled ? h('div', { class: 'notice', style: 'margin:10px 0' }, st.error) : h('div', { class: 'meta' },
-          st.version ? h('span', { class: 'badge' }, 'pRAY ' + st.version) : null,
+          st.version ? h('span', { class: 'badge' }, 'Cathode ' + st.version) : null,
           st.xray_version ? h('span', { class: 'badge ' + (st.running ? 'ok' : 'bad') }, 'xray ' + st.xray_version) : null),
         h('div', { class: 'kv' },
           h('span', null, t('node_host')), h('span', { class: 'mono' }, n.host),
@@ -1023,7 +1023,7 @@ async function viewSettings(main) {
     section(t('s_admin'), h('div', { class: 'fgrid' }, field(t('new_login'), nu), h('div'), field(t('old_pass'), old), field(t('new_pass'), nw)), h('div', { style: 'margin-top:12px' }, passBtn)),
     section(t('s_backup'), h('p', { class: 'small muted', style: 'margin-top:0' }, t('backup_d')), h('a', { class: 'btn', href: BASE + 'api/backup' }, t('download_backup'))),
     section(t('info'), h('div', { class: 'kv' },
-      h('span', null, t('version')), h('span', null, `pRAY ${ME.version}`),
+      h('span', null, t('version')), h('span', null, `Cathode ${ME.version}`),
       h('span', null, t('xray_path')), h('span', { class: 'mono' }, `${s.xray_path} (${s.xray_version})`),
       h('span', null, t('data_dir')), h('span', { class: 'mono wrap' }, s.data_dir)))));
 }

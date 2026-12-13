@@ -1,7 +1,9 @@
-# pRAY — a fast panel for Xray
+# Cathode — a fast panel for Xray
 
 A lightweight management panel for [Xray-core](https://github.com/XTLS/Xray-core) in the spirit of 3x-ui / Marzban:
 one static Rust binary, an embedded web UI, and setup that works out of the box.
+
+*Why "Cathode": X-rays were discovered in 1895 in a cathode-ray tube, where they are born from cathode rays.*
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -100,14 +102,14 @@ CentOS/Alma/Rocky/Fedora (dnf/yum) and Arch (pacman), but installation on those 
 Copy the archive to the server and run the installer:
 
 ```bash
-scp dist/pray-*-linux-amd64.tar.gz root@YOUR_IP:
+scp dist/cathode-*-linux-amd64.tar.gz root@YOUR_IP:
 ssh root@YOUR_IP
-tar xzf pray-*-linux-amd64.tar.gz && cd pray && bash install.sh
+tar xzf cathode-*-linux-amd64.tar.gz && cd cathode && bash install.sh
 ```
 
 The installer will:
 1. download the latest xray-core from GitHub and verify its checksum;
-2. create the `pray` system user and the `pray.service` unit;
+2. create the `cathode` system user and the `cathode.service` unit;
 3. enable BBR (faster TCP; skip with `--no-bbr`);
 4. open the ports in ufw/firewalld if they are active;
 5. run auto-setup and print the panel URL, login, password and the subscription QR code.
@@ -126,13 +128,13 @@ Uninstall: `bash install.sh --uninstall` (data is kept) or `--uninstall --purge`
 On the second server, with the same archive:
 
 ```bash
-tar xzf pray-*-linux-amd64.tar.gz && cd pray && bash install.sh --node
+tar xzf cathode-*-linux-amd64.tar.gz && cd cathode && bash install.sh --node
 ```
 
-It installs xray and the `pray-node` service, opens the node's control port and prints a key
-(`pray-node:…`). In the panel: Nodes → Add node → paste the key. Then add inbounds to it
+It installs xray and the `cathode-node` service, opens the node's control port and prints a key
+(`cathode-node:…`). In the panel: Nodes → Add node → paste the key. Then add inbounds to it
 (Inbounds → Add → Server). The control channel is HTTPS with a token and a certificate pinned
-by the panel; xray's own API stays on localhost. `pray node-key` prints the key again.
+by the panel; xray's own API stays on localhost. `cathode node-key` prints the key again.
 
 ### Telegram bot
 
@@ -152,20 +154,20 @@ If Telegram is blocked where the panel runs, turn on "Reach Telegram through the
 ## Commands
 
 ```
-pray info          panel URL, login and the first user's subscription
-pray reset-admin   new admin password
-pray set panel_port=54321 panel_path=/secret/   change a setting (then systemctl restart pray)
-pray sni-scan      test Reality camouflage sites from this server
-pray ports         panel and inbound ports
-pray node-key      (on a node) print the key for connecting it to a panel
-systemctl restart pray · journalctl -u pray -f      (on a node: pray-node)
+cathode info          panel URL, login and the first user's subscription
+cathode reset-admin   new admin password
+cathode set panel_port=54321 panel_path=/secret/   change a setting (then systemctl restart cathode)
+cathode sni-scan      test Reality camouflage sites from this server
+cathode ports         panel and inbound ports
+cathode node-key      (on a node) print the key for connecting it to a panel
+systemctl restart cathode · journalctl -u cathode -f      (on a node: cathode-node)
 ```
 
 ## Docker
 
 ```bash
 docker compose up -d --build
-docker logs pray          # URL, login and password
+docker logs cathode          # URL, login and password
 ```
 
 It uses `network_mode: host`; data is stored in `./data`.
@@ -175,8 +177,8 @@ It uses `network_mode: host`; data is stored in `./data`.
 Only Docker is needed (no Rust install required):
 
 ```bash
-./build.sh release        # → dist/pray (static musl x86_64 binary) and the install archive
-./build.sh dev            # debug build → dist/pray-dev
+./build.sh release        # → dist/cathode (static musl x86_64 binary) and the install archive
+./build.sh dev            # debug build → dist/cathode-dev
 ```
 
 Or with Rust installed: `cargo build --release`.
@@ -200,7 +202,7 @@ Or with Rust installed: `cargo build --release`.
 - `src/web/` — axum: REST API, subscriptions, embedded static assets (gzip + ETag + immutable cache).
 - `web/` — plain JS/CSS UI, no bundlers.
 
-Data: `/var/lib/pray/pray.db` (SQLite); the generated xray config is `/var/lib/pray/xray.json`.
+Data: `/var/lib/cathode/cathode.db` (SQLite); the generated xray config is `/var/lib/cathode/xray.json`.
 
 ## Current limitations
 

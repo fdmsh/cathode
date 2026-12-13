@@ -32,8 +32,8 @@ h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 12px}h3{font-size:14px;m
 /* layout */
 .layout{display:flex;min-height:100vh}
 .side{width:224px;flex:none;background:var(--bg2);border-right:1px solid var(--ln);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;padding:16px 12px}
-.logo{display:flex;align-items:center;font-weight:800;font-size:22px;letter-spacing:.06em;padding:2px 10px 20px;line-height:1}
-.logo .wm{white-space:nowrap}.logo svg{height:1.09em;width:auto;vertical-align:-.36em;margin-right:.02em;color:var(--ac)}
+.logo{display:flex;align-items:center;font-weight:800;font-size:22px;letter-spacing:.03em;padding:2px 10px 20px;line-height:1}
+.logo .wm{white-space:nowrap}.logo svg{height:1.15em;width:auto;vertical-align:-.25em;margin-right:.32em;color:var(--ac)}
 .nav{display:flex;flex-direction:column;gap:2px}
 .nav a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:9px;color:var(--tx2);font-weight:500}
 .nav a:hover{background:var(--card2);color:var(--tx)}
