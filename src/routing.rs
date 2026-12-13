@@ -45,11 +45,17 @@ pub struct Exit {
     pub port: u16,
     #[serde(skip)]
     pub outbound: Value,
+    /// identity of the server: its outbound without the tag
+    #[serde(skip)]
+    pub key: String,
 }
+
+/// Exit servers xray refused to load: key -> (name, error). They are left out of the config.
+pub type Rejected = std::collections::HashMap<String, (String, String)>;
 
 /// Exit candidates: enabled third-party subscriptions marked "use as exit" + pasted links.
 /// Links to one of this server's own inbounds are skipped to avoid loops.
-pub fn exits(db: &Db, s: &Settings) -> Vec<Exit> {
+pub fn exits(db: &Db, s: &Settings, rejected: &Rejected) -> Vec<Exit> {
     let mut lines: Vec<(String, String)> = vec![];
     for l in s.exit_links.lines().map(str::trim).filter(|l| !l.is_empty()) {
         lines.push(("manual".into(), l.to_string()));
@@ -64,13 +70,19 @@ pub fn exits(db: &Db, s: &Settings) -> Vec<Exit> {
     let self_host = s.server_host.trim().to_lowercase();
     let own_ports: Vec<u16> = db.inbounds().unwrap_or_default().iter().map(|i| i.port).collect();
     let mut out: Vec<Exit> = vec![];
+    let mut seen = std::collections::HashSet::new();
     for (source, l) in lines {
         let Ok(srv) = linkparse::parse(&l) else { continue };
         let Some(mut ob) = srv.outbound else { continue };
         let h = srv.host.to_lowercase();
-        let is_self = h == self_host || h == "127.0.0.1" || h == "::1" || h == "localhost";
-        if is_self && own_ports.contains(&srv.port) {
-            continue; // one of our own inbounds: would loop
+        // providers put "info" entries like 127.0.0.1:1 or 0.0.0.0 into subscriptions
+        let loopback = h == "localhost" || h == "0.0.0.0" || h == "::" || h.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(false);
+        if loopback || (h == self_host && own_ports.contains(&srv.port)) {
+            continue;
+        }
+        let key = ob.to_string();
+        if rejected.contains_key(&key) || !seen.insert(key.clone()) {
+            continue;
         }
         let tag = format!("exit-{}", out.len());
         ob["tag"] = tag.clone().into();
@@ -82,6 +94,7 @@ pub fn exits(db: &Db, s: &Settings) -> Vec<Exit> {
             host: srv.host,
             port: srv.port,
             outbound: ob,
+            key,
         });
         if out.len() >= 64 {
             break;
@@ -186,7 +199,8 @@ pub fn plan(s: &Settings, exits: &[Exit]) -> Plan {
             "servers": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query", "localhost"],
             "queryStrategy": "UseIP"
         }));
-        p.freedom = Some(json!({"domainStrategy": "UseIP"}));
+        // prefer IPv4: many VPS have no working IPv6, and picking an AAAA address there fails
+        p.freedom = Some(json!({"domainStrategy": "UseIPv4v6"}));
     }
     p
 }

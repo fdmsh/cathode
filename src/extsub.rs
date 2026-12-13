@@ -26,9 +26,12 @@ pub async fn fetch(url: &str) -> Result<Vec<String>> {
     Ok(links)
 }
 
+/// The set of exit candidates (order-insensitive: providers that shuffle their list
+/// must not cause an xray restart on every refresh).
 fn exits_fingerprint(app: &App) -> String {
-    let s = app.settings();
-    routing::exits(&app.db, &s).iter().map(|e| e.outbound.to_string()).collect::<Vec<_>>().join("\n")
+    let mut v: Vec<String> = routing::exits(&app.db, &app.settings(), &Default::default()).into_iter().map(|e| e.key).collect();
+    v.sort();
+    v.join("\n")
 }
 
 /// Refreshes one source. Restarts xray only when the set of exit servers actually changed;

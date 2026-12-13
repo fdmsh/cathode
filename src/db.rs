@@ -282,6 +282,8 @@ pub struct ListQuery {
 
 /// One write connection plus a pool of read connections (WAL: readers don't wait for the writer).
 pub struct Db {
+    /// bumped on every ext_subs change (cache invalidation)
+    ext_gen: std::sync::atomic::AtomicU64,
     w: Mutex<Connection>,
     r: Vec<Mutex<Connection>>,
     rr: std::sync::atomic::AtomicUsize,
@@ -306,7 +308,7 @@ impl Db {
             rc.execute_batch("PRAGMA busy_timeout=5000; PRAGMA temp_store=MEMORY;")?;
             r.push(Mutex::new(rc));
         }
-        Ok(Db { w: Mutex::new(c), r, rr: Default::default() })
+        Ok(Db { ext_gen: Default::default(), w: Mutex::new(c), r, rr: Default::default() })
     }
 
     /// The write connection (also used for rare mixed operations).
@@ -677,6 +679,14 @@ impl Db {
     }
 
     // ---------- third-party subscriptions ----------
+    pub fn ext_gen(&self) -> u64 {
+        self.ext_gen.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn ext_changed(&self) {
+        self.ext_gen.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    }
+
     pub fn ext_subs(&self) -> Result<Vec<ExtSub>> {
         let c = self.read();
         let mut st = c.prepare_cached(&format!("SELECT {EXT_COLS} FROM ext_subs ORDER BY id"))?;
@@ -696,12 +706,17 @@ impl Db {
                 "INSERT INTO ext_subs(name,url,enabled,as_outbound,in_user_subs,update_hours,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7)",
                 params![e.name, e.url, e.enabled as i64, e.as_outbound as i64, e.in_user_subs as i64, e.update_hours, now()],
             )?;
-            Ok(c.last_insert_rowid())
+            let id = c.last_insert_rowid();
+            drop(c);
+            self.ext_changed();
+            Ok(id)
         } else {
             c.execute(
                 "UPDATE ext_subs SET name=?2,url=?3,enabled=?4,as_outbound=?5,in_user_subs=?6,update_hours=?7 WHERE id=?1",
                 params![e.id, e.name, e.url, e.enabled as i64, e.as_outbound as i64, e.in_user_subs as i64, e.update_hours],
             )?;
+            drop(c);
+            self.ext_changed();
             Ok(e.id)
         }
     }
@@ -715,11 +730,14 @@ impl Db {
             )?,
             None => c.execute("UPDATE ext_subs SET error=?2, fetched_at=?3 WHERE id=?1", params![id, error, now()])?,
         };
+        drop(c);
+        self.ext_changed();
         Ok(())
     }
 
     pub fn delete_ext_sub(&self, id: i64) -> Result<()> {
         self.conn().execute("DELETE FROM ext_subs WHERE id=?1", [id])?;
+        self.ext_changed();
         Ok(())
     }
 

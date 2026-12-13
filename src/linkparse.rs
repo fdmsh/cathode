@@ -402,6 +402,58 @@ mod tests {
         assert_eq!(st["tlsSettings"]["serverName"], "s.example.com");
     }
 
+    /// Every preset the panel offers: generated link -> parser -> the same parameters.
+    #[test]
+    fn roundtrip_presets() {
+        let ctx = crate::setup::PresetCtx { sni: "www.example.com".into(), taken_ports: Default::default() };
+        let u = crate::db::User {
+            id: 1,
+            name: "t".into(),
+            uuid: "11111111-2222-3333-4444-555555555555".into(),
+            secret: "c2VjcmV0LXNlY3JldC1zZWNyZXQ".into(),
+            enabled: true,
+            inbounds: vec![1],
+            ..Default::default()
+        };
+        for kind in ["reality", "xhttp", "trojan-reality", "ss2022"] {
+            let mut ib = crate::setup::preset(kind, &ctx).unwrap();
+            ib.id = 1;
+            let links = crate::links::user_links(&[ib.clone()], &u, "203.0.113.7");
+            assert_eq!(links.len(), 1, "{kind}: no link");
+            let srv = parse(&links[0].1).unwrap_or_else(|e| panic!("{kind}: {e} in {}", links[0].1));
+            assert_eq!((srv.host.as_str(), srv.port), ("203.0.113.7", ib.port), "{kind}");
+            let ob = srv.outbound.unwrap();
+            let st = &ob["streamSettings"];
+            if kind == "ss2022" {
+                assert_eq!(ob["protocol"], "shadowsocks");
+                assert_eq!(ob["settings"]["servers"][0]["method"], ib.settings["method"]);
+                continue;
+            }
+            let rs = &ib.stream["realitySettings"];
+            let r = &st["realitySettings"];
+            assert_eq!(st["security"], "reality", "{kind}");
+            assert_eq!(r["serverName"], rs["serverNames"][0], "{kind}");
+            assert_eq!(r["publicKey"], ib.extra["publicKey"], "{kind}");
+            assert!(rs["shortIds"].as_array().unwrap().contains(&r["shortId"]), "{kind}: shortId");
+            match kind {
+                "reality" => {
+                    assert_eq!(ob["settings"]["vnext"][0]["users"][0]["id"], u.uuid.as_str());
+                    assert_eq!(ob["settings"]["vnext"][0]["users"][0]["flow"], "xtls-rprx-vision");
+                    assert_eq!(st["network"], "raw");
+                }
+                "xhttp" => {
+                    assert_eq!(st["network"], "xhttp");
+                    assert_eq!(st["xhttpSettings"]["path"], ib.stream["xhttpSettings"]["path"]);
+                    assert_eq!(st["xhttpSettings"]["mode"], "auto");
+                }
+                _ => {
+                    assert_eq!(ob["protocol"], "trojan");
+                    assert!(!ob["settings"]["servers"][0]["password"].as_str().unwrap().is_empty());
+                }
+            }
+        }
+    }
+
     #[test]
     fn subscription_body() {
         let body = crate::util::b64(b"vless://a@h:1?type=tcp#a\ntrojan://p@h:2#b\n\n");

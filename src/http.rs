@@ -114,14 +114,26 @@ async fn once(method: Method, url: &str, ctype: Option<&str>, body: Bytes, o: &O
     };
     let host = uri.host().ok_or("URL without a host")?.trim_matches(|c| c == '[' || c == ']').to_string();
     let port = uri.port_u16().unwrap_or(if https { 443 } else { 80 });
-    let addr = match o.connect_to {
-        Some(a) => a,
-        None => tokio::net::lookup_host((host.as_str(), port))
-            .await?
-            .next()
-            .ok_or_else(|| Error(format!("cannot resolve {host}")))?,
+    let addrs: Vec<SocketAddr> = match o.connect_to {
+        Some(a) => vec![a],
+        None => tokio::net::lookup_host((host.as_str(), port)).await?.collect(),
     };
-    let tcp = TcpStream::connect(addr).await?;
+    if addrs.is_empty() {
+        return Err(Error(format!("cannot resolve {host}")));
+    }
+    let mut last = None;
+    let mut tcp = None;
+    for a in &addrs {
+        match tokio::time::timeout(Duration::from_secs(8), TcpStream::connect(a)).await {
+            Ok(Ok(t)) => {
+                tcp = Some(t);
+                break;
+            }
+            Ok(Err(e)) => last = Some(e.to_string()),
+            Err(_) => last = Some(format!("connect to {a} timed out")),
+        }
+    }
+    let tcp = tcp.ok_or_else(|| Error(format!("cannot connect to {host}: {}", last.unwrap_or_default())))?;
     let _ = tcp.set_nodelay(true);
     let host_hdr = match (uri.port_u16(), host.contains(':')) {
         (Some(p), true) => format!("[{host}]:{p}"),

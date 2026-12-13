@@ -33,9 +33,11 @@ fn ext_json(e: &ExtSub) -> Value {
 pub async fn routing(State(app): St) -> ApiResult<Json<Value>> {
     let s = app.settings();
     let services: Vec<Value> = routing::SERVICES.iter().map(|(k, l, ..)| json!({"key": k, "label": l})).collect();
-    let exits = routing::exits(&app.db, &s);
+    let exits = app.exits(&s);
+    let rejected: Vec<Value> =
+        app.rejected_exits.lock().unwrap().values().map(|(n, e)| json!({"name": n, "error": e})).collect();
     let subs: Vec<Value> = app.db.ext_subs()?.iter().map(ext_json).collect();
-    Ok(Json(json!({"services": services, "exits": exits, "ext_subs": subs})))
+    Ok(Json(json!({"services": services, "exits": exits, "rejected": rejected, "ext_subs": subs})))
 }
 
 /// Applies a change; if xray rejects the result, `undo` restores the previous state.
@@ -166,7 +168,7 @@ pub async fn bundle(State(app): St, Path(kind): Path<String>, Json(b): Json<Bund
             ns.exit_links = ok.join("\n");
         }
     }
-    if needs_exit && routing::exits(&app.db, &ns).is_empty() {
+    if needs_exit && app.exits(&ns).is_empty() {
         if let Some(id) = created_sub {
             let _ = app.db.delete_ext_sub(id);
         }

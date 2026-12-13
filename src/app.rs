@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
+use std::sync::Arc;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, RwLock};
@@ -193,6 +194,10 @@ pub struct App {
     pub last_collect: AtomicI64,
     /// Web server restart signal (port/path/TLS change)
     pub web_restart: Notify,
+    /// Exit servers xray refused to load
+    pub rejected_exits: Mutex<crate::routing::Rejected>,
+    /// Third-party links for user subscriptions, cached per ext_subs generation
+    pub ext_links_cache: Mutex<(u64, Arc<Vec<(String, String)>>)>,
 }
 
 impl App {
@@ -212,7 +217,38 @@ impl App {
             speed_down: AtomicI64::new(0),
             last_collect: AtomicI64::new(now()),
             web_restart: Notify::new(),
+            rejected_exits: Default::default(),
+            ext_links_cache: Mutex::new((u64::MAX, Arc::new(vec![]))),
         }
+    }
+
+    pub fn exits(&self, s: &Settings) -> Vec<crate::routing::Exit> {
+        let rej = self.rejected_exits.lock().unwrap().clone();
+        crate::routing::exits(&self.db, s, &rej)
+    }
+
+    /// Links from third-party subscriptions marked "add to my users' subscriptions":
+    /// (name, link). Broken links of a known type are dropped, unknown types pass through.
+    pub fn ext_user_links(&self) -> Arc<Vec<(String, String)>> {
+        let gen = self.db.ext_gen();
+        let mut c = self.ext_links_cache.lock().unwrap();
+        if c.0 != gen {
+            let mut v = vec![];
+            for e in self.db.ext_subs().unwrap_or_default() {
+                if e.enabled && e.in_user_subs {
+                    for l in e.link_list() {
+                        let name = match crate::linkparse::parse(l) {
+                            Ok(x) => x.name,
+                            Err(_) if crate::linkparse::is_known(l) => continue,
+                            Err(_) => String::new(),
+                        };
+                        v.push((if name.is_empty() { e.name.clone() } else { name }, l.to_string()));
+                    }
+                }
+            }
+            *c = (gen, Arc::new(v));
+        }
+        c.1.clone()
     }
 
     pub fn settings(&self) -> Settings {
@@ -234,16 +270,20 @@ impl App {
     }
 
     pub fn build_config(&self) -> Result<(Value, LiveMap)> {
+        let exits = self.exits(&self.settings());
+        self.build_with(&exits)
+    }
+
+    fn build_with(&self, exits: &[crate::routing::Exit]) -> Result<(Value, LiveMap)> {
         let inbounds = self.db.inbounds()?;
         let users = self.db.active_users_with_inbounds(now())?;
         let (s, co, cr) = self.opts();
-        let exits = crate::routing::exits(&self.db, &s);
         let o = config::Opts {
             api_port: self.xray.api_port,
             loglevel: &s.xray_loglevel,
             custom_outbounds: co,
             custom_rules: cr,
-            plan: crate::routing::plan(&s, &exits),
+            plan: crate::routing::plan(&s, exits),
         };
         Ok(config::build(&inbounds, &users, &o))
     }
@@ -254,10 +294,38 @@ impl App {
         if let Err(e) = self.collect().await {
             log!("stats before restart: {e}");
         }
-        let (cfg, map) = self.build_config()?;
-        self.xray.start(&cfg).await?;
-        *live = map;
-        Ok(())
+        // a server from a third-party subscription that xray can't load must not take the
+        // whole config down: leave it out, remember why, and try again
+        for _ in 0..8 {
+            let exits = self.exits(&self.settings());
+            let (cfg, map) = self.build_with(&exits)?;
+            match self.xray.start(&cfg).await {
+                Ok(()) => {
+                    *live = map;
+                    let keep: std::collections::HashSet<String> = self.exits_all_keys();
+                    self.rejected_exits.lock().unwrap().retain(|k, _| keep.contains(k));
+                    return Ok(());
+                }
+                Err(e) => {
+                    let bad = e.0.split("with tag exit-").nth(1).and_then(|t| {
+                        t.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse::<usize>().ok()
+                    });
+                    match bad.and_then(|i| exits.get(i)) {
+                        Some(x) => {
+                            log!("exit server \"{}\" ({}:{}) left out: {}", x.name, x.host, x.port, e.0);
+                            self.rejected_exits.lock().unwrap().insert(x.key.clone(), (x.name.clone(), e.0.clone()));
+                        }
+                        None => return Err(e),
+                    }
+                }
+            }
+        }
+        Err("too many exit servers were rejected by xray".into())
+    }
+
+    /// Keys of all exit candidates, rejected ones included (to forget stale rejections).
+    fn exits_all_keys(&self) -> std::collections::HashSet<String> {
+        crate::routing::exits(&self.db, &self.settings(), &Default::default()).into_iter().map(|e| e.key).collect()
     }
 
     /// Hot user sync through the xray API, without a restart.
