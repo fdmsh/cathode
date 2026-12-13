@@ -59,17 +59,27 @@ fn url(s: &Settings, method: &str) -> String {
     format!("{}/bot{}/{method}", s.tg_api, s.tg_token)
 }
 
+/// The token is part of every URL: make sure it never ends up in an error message.
+fn scrub(s: &Settings, e: Error) -> Error {
+    if s.tg_token.is_empty() {
+        e
+    } else {
+        Error(e.0.replace(&s.tg_token, "***"))
+    }
+}
+
 fn result(r: http::Resp) -> Result<Value> {
     let v: Value = serde_json::from_slice(&r.body).unwrap_or(Value::Null);
     if v["ok"].as_bool() != Some(true) {
         let d = v["description"].as_str().map(str::to_string).unwrap_or_else(|| format!("HTTP {}", r.status));
-        return Err(Error(format!("Telegram: {d}")));
+        return Err(Error(d));
     }
     Ok(v["result"].clone())
 }
 
 async fn call(app: &App, s: &Settings, method: &str, body: Value, timeout: u64) -> Result<Value> {
-    result(http::post_json(&url(s, method), &body, &opts(app, s, timeout)).await?)
+    let r = http::post_json(&url(s, method), &body, &opts(app, s, timeout)).await.map_err(|e| scrub(s, e))?;
+    result(r).map_err(|e| scrub(s, e))
 }
 
 /// Sends a file (sendPhoto / sendDocument) as multipart/form-data.
@@ -85,8 +95,8 @@ async fn upload(app: &App, s: &Settings, method: &str, field: &str, chat: i64, f
     body.extend_from_slice(&data);
     body.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
     let ct = format!("multipart/form-data; boundary={b}");
-    let r = http::request(hyper::Method::POST, &url(s, method), Some(&ct), body.into(), &opts(app, s, 60)).await?;
-    result(r)
+    let r = http::request(hyper::Method::POST, &url(s, method), Some(&ct), body.into(), &opts(app, s, 60)).await.map_err(|e| scrub(s, e))?;
+    result(r).map_err(|e| scrub(s, e))
 }
 
 type Kb = Vec<Vec<(String, String)>>;
@@ -99,8 +109,25 @@ fn btn(t: impl Into<String>, d: impl Into<String>) -> (String, String) {
     (t.into(), d.into())
 }
 
+/// Telegram's limit is 4096 characters: cut at a line break (every line closes its own tags).
+fn fit(text: &str) -> String {
+    if text.chars().count() <= 4000 {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    for line in text.split('\n') {
+        if out.chars().count() + line.chars().count() > 3990 {
+            break;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out + "…"
+}
+
 /// Shows a screen: edits the message the button was on, or sends a new one.
 async fn show(app: &App, s: &Settings, chat: i64, msg: Option<i64>, text: &str, kb: &Kb) -> Result<()> {
+    let text = fit(text);
     let mut body = json!({"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true, "reply_markup": markup(kb)});
     if let Some(m) = msg {
         body["message_id"] = m.into();
@@ -116,7 +143,7 @@ async fn show(app: &App, s: &Settings, chat: i64, msg: Option<i64>, text: &str, 
 }
 
 async fn send(app: &App, s: &Settings, chat: i64, text: &str) -> Result<()> {
-    call(app, s, "sendMessage", json!({"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true}), 20)
+    call(app, s, "sendMessage", json!({"chat_id": chat, "text": fit(text), "parse_mode": "HTML", "disable_web_page_preview": true}), 20)
         .await
         .map(|_| ())
 }
@@ -143,9 +170,9 @@ pub async fn test(app: &App) -> Result<String> {
         return Err("Set the bot token first".into());
     }
     if s.tg_admin_ids().is_empty() {
-        return Err("Add at least one admin Telegram ID".into());
+        return Err("The token is saved. Now add your numeric Telegram ID: message the bot and it replies with it".into());
     }
-    let me = call(app, &s, "getMe", json!({}), 20).await?;
+    let me = call(app, &s, "getMe", json!({}), 20).await.map_err(|e| Error(format!("Telegram: {e}")))?;
     let name = me["username"].as_str().unwrap_or("").to_string();
     for id in s.tg_admin_ids() {
         send(app, &s, id, tr(&s, "✅ pRAY bot is connected. Send /menu", "✅ Бот pRAY подключён. Отправьте /menu"))
@@ -171,7 +198,7 @@ fn main_screen(app: &App, s: &Settings) -> (String, Kb) {
     let (total, active, _dis, expired, limited) = app.db.user_counts(n);
     let online = app.online_all().len();
     let xs = app.xray.status();
-    let today = app.db.traffic_days(1).into_iter().last().map(|(_, u, d)| (u, d)).unwrap_or((0, 0));
+    let today = app.db.traffic_days(1).into_iter().find(|x| x.0 == n / 86400).map(|(_, u, d)| (u, d)).unwrap_or((0, 0));
     let sys = app.sys.lock().unwrap().sample();
     let nodes = app.db.nodes().unwrap_or_default();
     let (ne, nc) = {
@@ -342,16 +369,27 @@ fn user_screen(app: &App, s: &Settings, u: &User) -> (String, Kb) {
         t += &format!("\n📝 {}", html_escape(&u.note));
     }
     let id = u.id;
-    let kb = vec![
-        vec![btn(tr(s, "🔗 Subscription", "🔗 Подписка"), format!("ux:{id}:sub")), btn("📱 QR", format!("ux:{id}:qr"))],
-        vec![btn(tr(s, "+30 days", "+30 дней"), format!("ux:{id}:d30")), btn("+10 GB", format!("ux:{id}:g10")), btn("+50 GB", format!("ux:{id}:g50"))],
+    let mut kb = vec![vec![btn(tr(s, "🔗 Subscription", "🔗 Подписка"), format!("ux:{id}:sub")), btn("📱 QR", format!("ux:{id}:qr"))]];
+    // only for users who have a term / a limit: one tap must not turn "unlimited" into "limited"
+    let mut add = vec![];
+    if u.expire_at > 0 || u.hold_days > 0 {
+        add.push(btn(tr(s, "+30 days", "+30 дней"), format!("ux:{id}:d30")));
+    }
+    if u.limit_bytes > 0 {
+        add.push(btn("+10 GB", format!("ux:{id}:g10")));
+        add.push(btn("+50 GB", format!("ux:{id}:g50")));
+    }
+    if !add.is_empty() {
+        kb.push(add);
+    }
+    kb.extend([
         vec![
             btn(tr(s, "♻ Reset traffic", "♻ Сброс трафика"), format!("ux:{id}:rst")),
             if u.enabled { btn(tr(s, "⏸ Disable", "⏸ Отключить"), format!("ux:{id}:off")) } else { btn(tr(s, "▶ Enable", "▶ Включить"), format!("ux:{id}:on")) },
         ],
         vec![btn(tr(s, "🔑 New keys", "🔑 Новые ключи"), format!("ux:{id}:rvq")), btn(tr(s, "🗑 Delete", "🗑 Удалить"), format!("ux:{id}:delq"))],
         vec![btn(tr(s, "◀ Users", "◀ Пользователи"), "ul:a:0"), btn(tr(s, "🏠 Menu", "🏠 Меню"), "m")],
-    ];
+    ]);
     (t, kb)
 }
 
@@ -464,16 +502,19 @@ async fn user_action(app: &App, s: &Settings, chat: i64, msg: i64, id: i64, act:
             upload(app, s, "sendPhoto", "photo", chat, "qr.png", png, &format!("📱 <b>{}</b>\n<code>{}</code>", html_escape(&u.name), html_escape(&url))).await?;
             return Ok(None);
         }
-        "d30" => {
+        "d30" if u.expire_at > 0 => {
             u.expire_at = u.expire_at.max(now()) + 30 * 86400;
-            u.hold_days = 0;
             note = Some(tr(s, "+30 days", "+30 дней"));
         }
-        "g10" | "g50" => {
-            let add = if act == "g10" { 10 } else { 50 } * GB;
-            u.limit_bytes = if u.limit_bytes > 0 { u.limit_bytes + add } else { u.up + u.down + add };
+        "d30" if u.hold_days > 0 => {
+            u.hold_days += 30;
+            note = Some(tr(s, "+30 days", "+30 дней"));
+        }
+        "g10" | "g50" if u.limit_bytes > 0 => {
+            u.limit_bytes += if act == "g10" { 10 } else { 50 } * GB;
             note = Some(if act == "g10" { "+10 GB" } else { "+50 GB" });
         }
+        "d30" | "g10" | "g50" => return Ok(Some(tr(s, "Unlimited already", "И так без ограничений").into())),
         "rst" => {
             u.up = 0;
             u.down = 0;
@@ -708,6 +749,11 @@ async fn on_update(app: &App, s: &Settings, bot: &Mutex<Bot>, u: &Value) -> Resu
             return Ok(());
         }
         let chat = cb["message"]["chat"]["id"].as_i64().unwrap_or(from);
+        // private chats only: links and backups must not land in a group
+        if chat != from {
+            let _ = call(app, s, "answerCallbackQuery", json!({"callback_query_id": id, "text": "⛔"}), 10).await;
+            return Ok(());
+        }
         let msg = cb["message"]["message_id"].as_i64().unwrap_or(0);
         let data = cb["data"].as_str().unwrap_or("");
         let note = match on_callback(app, s, bot, chat, msg, data).await {
@@ -725,9 +771,12 @@ async fn on_update(app: &App, s: &Settings, bot: &Mutex<Bot>, u: &Value) -> Resu
         let from = m["from"]["id"].as_i64().unwrap_or(0);
         let chat = m["chat"]["id"].as_i64().unwrap_or(0);
         let private = m["chat"]["type"].as_str() == Some("private");
+        if !private {
+            return Ok(());
+        }
         if !admins.contains(&from) {
             // tell a stranger their ID once, so the owner can add it in the panel
-            if private && bot.lock().unwrap().told.insert(from) {
+            if bot.lock().unwrap().told.insert(from) {
                 let t = format!("⛔ {}\nID: <code>{from}</code>", tr(s, "Access denied. To manage the panel, add this ID in pRAY → Settings → Telegram.", "Нет доступа. Чтобы управлять панелью, добавьте этот ID в pRAY → Настройки → Telegram."));
                 let _ = send(app, s, chat, &t).await;
             }
@@ -749,7 +798,8 @@ async fn poll_loop(app: Arc<App>) {
     let mut fails = 0u32;
     loop {
         let s = app.settings();
-        if s.tg_token.is_empty() || s.tg_admin_ids().is_empty() {
+        // poll even with no admins yet: the owner messages the bot to learn their ID
+        if s.tg_token.is_empty() {
             tokio::time::sleep(Duration::from_secs(5)).await;
             continue;
         }
@@ -896,8 +946,7 @@ async fn notify_loop(app: Arc<App>, mut events: tokio::sync::mpsc::UnboundedRece
 fn report(app: &App, s: &Settings) -> String {
     let n = now();
     let (total, active, _d, expired, limited) = app.db.user_counts(n);
-    let days = app.db.traffic_days(2);
-    let y = if days.len() >= 2 { days[days.len() - 2] } else { (0, 0, 0) };
+    let y = app.db.traffic_days(2).into_iter().find(|x| x.0 == n / 86400 - 1).unwrap_or((0, 0, 0));
     let mut soon = vec![];
     if let Ok((_, list)) = app.db.list_users(&ListQuery { q: String::new(), status: "active".into(), sort: "expire".into(), offset: 0, limit: 100_000 }, &|_| false) {
         for u in list {
