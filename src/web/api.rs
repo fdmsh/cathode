@@ -142,7 +142,7 @@ pub async fn status(State(app): St) -> Json<Value> {
     let xs = app.xray.status();
     let n = now();
     let (total, active, disabled, expired, limited) = app.db.user_counts(n);
-    let online = app.online.read().unwrap().len();
+    let online = app.online_all().len();
     let days: Vec<Value> = app
         .db
         .traffic_days(30)
@@ -219,7 +219,10 @@ pub(crate) fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<
         }
     }
     let s = app.settings();
-    if ib.port == s.panel_port && (ib.listen.is_empty() || ib.listen == "0.0.0.0" || ib.listen == "::") {
+    if ib.node_id != 0 && app.db.node(ib.node_id)?.is_none() {
+        bail!("Node not found");
+    }
+    if ib.node_id == 0 && ib.port == s.panel_port && (ib.listen.is_empty() || ib.listen == "0.0.0.0" || ib.listen == "::") {
         bail!("Port {} is used by the panel itself", ib.port);
     }
     let all = app.db.inbounds()?;
@@ -230,13 +233,14 @@ pub(crate) fn normalize_inbound(app: &App, ib: &mut Inbound, id: i64) -> Result<
         if o.tag == ib.tag {
             bail!("Tag \"{}\" is already in use", ib.tag);
         }
-        if o.port == ib.port && o.listen == ib.listen {
+        if o.port == ib.port && o.listen == ib.listen && o.node_id == ib.node_id {
             bail!("Port {} is already used by inbound \"{}\"", ib.port, links::link_name(o));
         }
     }
+    let all: Vec<Inbound> = all.into_iter().filter(|o| o.node_id == ib.node_id).collect();
     // the port must not be taken by other programs (our own xray ports don't count)
     let ours: HashSet<u16> = all.iter().filter(|o| o.enabled).map(|o| o.port).collect();
-    if ib.enabled && !ours.contains(&ib.port) && crate::sys::busy_ports().contains(&ib.port) {
+    if ib.node_id == 0 && ib.enabled && !ours.contains(&ib.port) && crate::sys::busy_ports().contains(&ib.port) {
         bail!("Port {} is already taken by another program on the server", ib.port);
     }
     // protocol-specific checks
@@ -326,28 +330,57 @@ pub async fn inbound_create(State(app): St, Json(mut ib): Json<Inbound>) -> ApiR
             [id],
         ).map_err(|e| bad(e.to_string()))?;
     }
-    apply_or_rollback(&app, |a| {
-        let _ = a.db.delete_inbound(id);
-    })
-    .await?;
+    let warning = if ib.node_id != 0 {
+        match crate::nodes::push_now(&app, ib.node_id).await {
+            Ok(w) => w,
+            Err(e) => {
+                let _ = app.db.delete_inbound(id);
+                return Err(e.into());
+            }
+        }
+    } else {
+        apply_or_rollback(&app, |a| {
+            let _ = a.db.delete_inbound(id);
+        })
+        .await?;
+        None
+    };
     log!("created inbound {} ({}:{})", ib.tag, ib.protocol, ib.port);
-    Ok(Json(json!({"ok": true, "id": id})))
+    Ok(Json(json!({"ok": true, "id": id, "warning": warning})))
 }
 
 pub async fn inbound_update(State(app): St, Path(id): Path<i64>, Json(mut ib): Json<Inbound>) -> ApiResult<Json<Value>> {
     let old = app.db.inbound(id)?.ok_or_else(|| bad("Inbound not found"))?;
     ib.id = id;
+    ib.node_id = old.node_id; // an inbound stays on its server
     normalize_inbound(&app, &mut ib, id)?;
     app.db.update_inbound(&ib)?;
-    apply_or_rollback(&app, |a| {
-        let _ = a.db.update_inbound(&old);
-    })
-    .await?;
-    Ok(Json(json!({"ok": true})))
+    let mut warning = None;
+    if ib.node_id != 0 {
+        match crate::nodes::push_now(&app, ib.node_id).await {
+            Ok(w) => warning = w,
+            Err(e) => {
+                let _ = app.db.update_inbound(&old);
+                return Err(e.into());
+            }
+        }
+    } else {
+        apply_or_rollback(&app, |a| {
+            let _ = a.db.update_inbound(&old);
+        })
+        .await?;
+    }
+    Ok(Json(json!({"ok": true, "warning": warning})))
 }
 
 pub async fn inbound_delete(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let old = app.db.inbound(id)?.ok_or_else(|| bad("Inbound not found"))?;
     app.db.delete_inbound(id)?;
+    if old.node_id != 0 {
+        // nothing to roll back: a node that missed this catches up on its next round
+        let w = crate::nodes::push_now(&app, old.node_id).await.unwrap_or_else(|e| Some(e.0));
+        return Ok(Json(json!({"ok": true, "warning": w})));
+    }
     app.apply_all().await?;
     Ok(Json(json!({"ok": true})))
 }
@@ -356,15 +389,35 @@ pub async fn inbound_delete(State(app): St, Path(id): Path<i64>) -> ApiResult<Js
 pub struct PresetQ {
     #[serde(default)]
     sni: String,
+    #[serde(default)]
+    node: i64,
+}
+
+/// SNI checks must run where the inbound will be: on the node for node inbounds.
+async fn node_sni(app: &App, node_id: i64, domains: &str) -> ApiResult<Value> {
+    let n = app.db.node(node_id)?.ok_or_else(|| bad("Node not found"))?;
+    let path = if domains.is_empty() { "sni".to_string() } else { format!("sni?domains={}", crate::util::pct(domains)) };
+    crate::nodes::call(&n, hyper::Method::GET, &path, None, 60)
+        .await
+        .map_err(|e| bad(format!("Node \"{}\": {e}", n.name)))
 }
 
 pub async fn preset(State(app): St, Path(kind): Path<String>, Query(q): Query<PresetQ>) -> ApiResult<Json<Value>> {
-    let mut taken: HashSet<u16> = app.db.inbounds()?.iter().map(|i| i.port).collect();
-    taken.insert(app.settings().panel_port);
+    let mut taken: HashSet<u16> = app.db.inbounds()?.iter().filter(|i| i.node_id == q.node).map(|i| i.port).collect();
+    if q.node == 0 {
+        taken.insert(app.settings().panel_port);
+    }
     let needs_sni = kind != "ss2022";
-    let sni = if !q.sni.is_empty() || !needs_sni { q.sni } else { setup::best_sni().await };
-    let ib = setup::preset(&kind, &setup::PresetCtx { sni, taken_ports: taken })
+    let sni = if !q.sni.is_empty() || !needs_sni {
+        q.sni
+    } else if q.node != 0 {
+        node_sni(&app, q.node, "").await?["best"].as_str().unwrap_or("").to_string()
+    } else {
+        setup::best_sni().await
+    };
+    let mut ib = setup::preset(&kind, &setup::PresetCtx { sni, taken_ports: taken })
         .ok_or_else(|| bad("Unknown preset"))?;
+    ib.node_id = q.node;
     Ok(Json(serde_json::to_value(ib).unwrap()))
 }
 
@@ -372,9 +425,15 @@ pub async fn preset(State(app): St, Path(kind): Path<String>, Query(q): Query<Pr
 pub struct SniQ {
     #[serde(default)]
     domains: String,
+    #[serde(default)]
+    node: i64,
 }
 
-pub async fn sni_scan(Query(q): Query<SniQ>) -> Json<Value> {
+pub async fn sni_scan(State(app): St, Query(q): Query<SniQ>) -> ApiResult<Json<Value>> {
+    if q.node != 0 {
+        let d = if q.domains.trim().is_empty() { setup::SNI_CANDIDATES.join(",") } else { q.domains.clone() };
+        return Ok(Json(node_sni(&app, q.node, &d).await?));
+    }
     let list: Vec<String> = if q.domains.trim().is_empty() {
         setup::SNI_CANDIDATES.iter().map(|s| s.to_string()).collect()
     } else {
@@ -385,7 +444,7 @@ pub async fn sni_scan(Query(q): Query<SniQ>) -> Json<Value> {
             .take(30)
             .collect()
     };
-    Json(serde_json::to_value(setup::sni_scan(&list).await).unwrap())
+    Ok(Json(serde_json::to_value(setup::sni_scan(&list).await).unwrap()))
 }
 
 pub async fn reality_keys() -> Json<Value> {
@@ -429,7 +488,7 @@ pub async fn users_list(State(app): St, Query(q): Query<UsersQ>) -> ApiResult<Js
         offset: q.offset,
         limit: if q.limit <= 0 { 50 } else { q.limit },
     };
-    let online = app.online.read().unwrap().clone();
+    let online = app.online_all();
     let (total, items) = app.db.list_users(&lq, &|n| online.contains_key(n))?;
     let s = app.settings();
     let n = now();
@@ -442,7 +501,7 @@ pub async fn user_get(State(app): St, Path(id): Path<i64>) -> ApiResult<Json<Val
     let s = app.settings();
     let inbounds = app.db.inbounds()?;
     let mut v = user_json(&app, &s, &u, now());
-    let l: Vec<Value> = links::user_links(&inbounds, &u, &s.server_host)
+    let l: Vec<Value> = links::user_links(&inbounds, &u, &s.server_host, &app.node_hosts())
         .into_iter()
         .map(|(name, uri)| json!({"name": name, "uri": uri}))
         .collect();
@@ -680,7 +739,7 @@ pub async fn settings_put(State(app): St, Json(mut ns): Json<Settings>) -> ApiRe
         if crate::sys::busy_ports().contains(&ns.panel_port) {
             return Err(bad(format!("Port {} is already taken", ns.panel_port)));
         }
-        if app.db.inbounds()?.iter().any(|i| i.port == ns.panel_port) {
+        if app.db.inbounds()?.iter().any(|i| i.port == ns.panel_port && i.node_id == 0) {
             return Err(bad(format!("Port {} is used by an inbound", ns.panel_port)));
         }
     }

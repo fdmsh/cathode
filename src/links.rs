@@ -256,10 +256,20 @@ pub fn link(ib: &Inbound, u: &User, server_host: &str) -> Option<String> {
 }
 
 /// All of a user's links (for enabled inbounds).
-pub fn user_links(inbounds: &[Inbound], u: &User, server_host: &str) -> Vec<(String, String)> {
+/// A user's links. Inbounds on nodes use the node's address; inbounds on nodes missing
+/// from `node_hosts` (disabled or removed) are skipped.
+pub fn user_links(
+    inbounds: &[Inbound],
+    u: &User,
+    server_host: &str,
+    node_hosts: &std::collections::HashMap<i64, String>,
+) -> Vec<(String, String)> {
     inbounds
         .iter()
         .filter(|ib| ib.enabled && u.inbounds.contains(&ib.id))
-        .filter_map(|ib| link(ib, u, server_host).map(|l| (link_name(ib), l)))
+        .filter_map(|ib| {
+            let host = if ib.node_id == 0 { server_host } else { node_hosts.get(&ib.node_id)?.as_str() };
+            link(ib, u, host).map(|l| (link_name(ib), l))
+        })
         .collect()
 }

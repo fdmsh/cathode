@@ -25,7 +25,7 @@ pub async fn handler(
     };
     let s = app.settings();
     let inbounds = app.db.inbounds().unwrap_or_default();
-    let mut list = links::user_links(&inbounds, &u, &s.server_host);
+    let mut list = links::user_links(&inbounds, &u, &s.server_host, &app.node_hosts());
     // servers from third-party subscriptions: the panel can't meter or cut them off,
     // so they are only given to users who are currently active
     if u.status(now()) == "active" {

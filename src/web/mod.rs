@@ -2,6 +2,7 @@
 
 pub mod api;
 mod rapi;
+mod napi;
 pub mod assets;
 pub mod sub;
 
@@ -113,6 +114,9 @@ pub fn router(app: Arc<App>) -> Router {
         .route(&p("api/xray/logs"), get(api::xray_logs))
         .route(&p("api/xray/config"), get(api::xray_config))
         .route(&p("api/backup"), get(api::backup))
+        .route(&p("api/nodes"), get(napi::list).post(napi::create))
+        .route(&p("api/nodes/{id}"), put(napi::update).delete(napi::delete))
+        .route(&p("api/nodes/{id}/sync"), post(napi::sync))
         .route(&p("api/routing"), get(rapi::routing))
         .route(&p("api/extsubs"), post(rapi::ext_create))
         .route(&p("api/extsubs/{id}"), put(rapi::ext_update).delete(rapi::ext_delete))
@@ -157,7 +161,7 @@ async fn tls_config(app: &App) -> crate::util::Result<axum_server::tls_rustls::R
 /// Enables TCP_NODELAY: without it, multi-segment responses stall for ~40 ms
 /// (Nagle's algorithm + delayed ACK on the client).
 #[derive(Clone, Copy)]
-struct NoDelay;
+pub(crate) struct NoDelay;
 
 impl<S> axum_server::accept::Accept<tokio::net::TcpStream, S> for NoDelay {
     type Stream = tokio::net::TcpStream;

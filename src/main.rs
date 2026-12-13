@@ -5,6 +5,8 @@ mod db;
 mod extsub;
 mod http;
 mod links;
+mod node;
+mod nodes;
 mod linkparse;
 mod routing;
 mod setup;
@@ -32,11 +34,13 @@ Commands:
   set k=v ...    change a setting (panel_port, panel_path, server_host, sub_path, panel_tls ...)
   ports          panel and inbound ports (for the firewall)
   sni-scan [domains...]  test domains for Reality camouflage from this server
+  node           run as a node: xray managed by a pRAY panel on another server
+  node-key       print this node's connection key (paste it into the panel → Nodes)
   version        print version
 
 Options:
   --data DIR       data directory (default: /var/lib/pray as root, ./data otherwise;
-                   or the PRAY_DATA variable)
+                   or the PRAY_DATA variable; for `node`: /var/lib/pray-node, ./node-data)
   --host ADDR      public IP/domain of the server (detected automatically by default)
   --port N         panel port (random by default)
   --user NAME      admin login (init/reset-admin)
@@ -82,6 +86,22 @@ fn parse_args() -> Opts {
         o.cmd = "run".into();
     }
     o
+}
+
+fn node_dir(o: &Opts) -> PathBuf {
+    if let Some(d) = &o.data {
+        return d.into();
+    }
+    if let Ok(d) = std::env::var("PRAY_NODE_DATA") {
+        if !d.is_empty() {
+            return d.into();
+        }
+    }
+    if unsafe { libc::geteuid() } == 0 {
+        "/var/lib/pray-node".into()
+    } else {
+        "./node-data".into()
+    }
 }
 
 fn data_dir(o: &Opts) -> PathBuf {
@@ -242,6 +262,7 @@ async fn run(o: &Opts) -> Result<()> {
     tokio::spawn(app.clone().stats_loop());
     tokio::spawn(app.clone().watch_exits(exit_rx));
     tokio::spawn(extsub::refresh_loop(app.clone()));
+    tokio::spawn(nodes::supervisor(app.clone()));
     tokio::spawn(web::serve(app.clone()));
 
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
@@ -303,13 +324,17 @@ async fn main() {
     let o = parse_args();
     let res = match o.cmd.as_str() {
         "run" => run(&o).await,
+        "node" => node::run(node_dir(&o), o.host.clone(), o.port, o.xray.clone()).await,
+        "node-key" => node::load_or_init(&node_dir(&o), o.host.as_deref(), o.port).map(|(c, pin)| {
+            println!("{}", node::key_of(&c, &pin).encode());
+        }),
         "init" => init(&data_dir(&o), &o).await,
         "info" => open_db(&data_dir(&o)).map(|db| print_info(&db, None)),
         "reset-admin" => reset_admin(&o),
         "ports" => open_db(&data_dir(&o)).and_then(|db| {
             let s = Settings::load(&db);
             let mut ports = vec![s.panel_port];
-            ports.extend(db.inbounds()?.iter().filter(|i| i.enabled).map(|i| i.port));
+            ports.extend(db.inbounds()?.iter().filter(|i| i.enabled && i.node_id == 0).map(|i| i.port));
             println!("{}", ports.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(" "));
             Ok(())
         }),

@@ -85,6 +85,15 @@ ru: {
   ext_in_subs_warn:'Эти серверы получат только активные пользователи. Учесть их трафик или отключить их панель не может.',
   ext_servers:'Серверов: {0}', ext_updated:'обновлено {0}', ext_refresh:'Обновить', ext_del_q:'Удалить подписку «{0}»?', ext_added:'Подписка подключена, серверов: {0}',
   ext_edit:'Подписка «{0}»', enabled_l:'Включена',
+  nodes:'Ноды', node_add:'Добавить ноду', node_none:'Нод пока нет',
+  node_d:'Нода — ещё один сервер с xray под управлением этой панели. Пользователи общие, трафик и онлайн считаются здесь.',
+  node_step1:'1. Скопируйте архив pRAY на новый сервер и выполните там:', node_step2:'2. Вставьте ключ, который он выведет:',
+  node_key:'Ключ подключения', node_key_ph:'pray-node:…', node_host:'Адрес для ссылок клиентов', node_host_hint:'IP или домен ноды. Пусто — адрес из ключа',
+  node_rekey:'Новый ключ (только если ноду переустановили)', node_connect:'Подключить', node_added:'Нода подключена',
+  node_online:'на связи', node_offline:'нет связи', node_disabled:'отключена', node_sync:'Синхронизировать', node_synced:'Конфиг отправлен',
+  node_del_q:'Удалить ноду «{0}»? Xray на ней продолжит работать с последним конфигом, пока вы её не удалите с сервера.',
+  node_edit:'Нода «{0}»', last_seen:'На связи', api_addr:'API', server:'Сервер', this_server:'Этот сервер', node_inbounds:'Подключений',
+  node_fw:'Порты подключений на ноде должны быть открыты в её файрволе.',
 },
 en: {
   dashboard:'Overview', users:'Users', inbounds:'Inbounds', settings:'Settings', logs:'Logs', logout:'Log out',
@@ -165,6 +174,15 @@ en: {
   ext_in_subs_warn:'Only active users get these servers. The panel can\'t meter their traffic or cut them off.',
   ext_servers:'Servers: {0}', ext_updated:'updated {0}', ext_refresh:'Refresh', ext_del_q:'Delete the subscription "{0}"?', ext_added:'Subscription added, servers: {0}',
   ext_edit:'Subscription "{0}"', enabled_l:'Enabled',
+  nodes:'Nodes', node_add:'Add node', node_none:'No nodes yet',
+  node_d:'A node is another server running xray under this panel. Users are shared; traffic and online status are counted here.',
+  node_step1:'1. Copy the pRAY archive to the new server and run there:', node_step2:'2. Paste the key it prints:',
+  node_key:'Connection key', node_key_ph:'pray-node:…', node_host:'Address for client links', node_host_hint:'The node\'s IP or domain. Empty: the address from the key',
+  node_rekey:'New key (only if the node was reinstalled)', node_connect:'Connect', node_added:'Node connected',
+  node_online:'online', node_offline:'offline', node_disabled:'disabled', node_sync:'Sync', node_synced:'Config sent',
+  node_del_q:'Delete the node "{0}"? Its xray keeps running with the last config until you remove pRAY from that server.',
+  node_edit:'Node "{0}"', last_seen:'Last seen', api_addr:'API', server:'Server', this_server:'This server', node_inbounds:'Inbounds',
+  node_fw:'Inbound ports on the node must be open in its firewall.',
 }};
 const t = (k, ...a) => { let s = (D[LANG] && D[LANG][k]) ?? D.en[k] ?? k; a.forEach((v, i) => { s = s.replace('{' + i + '}', v); }); return s; };
 
@@ -203,6 +221,7 @@ const I = {
   dice:'<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
   shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', zap:'<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
   key:'<path d="M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+  node:'<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/>',
   route:'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
   layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', code:'<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
 };
@@ -303,7 +322,7 @@ const statusBadge = (s) => h('span', { class: 'badge ' + ({ active: 'ok', expire
 
 // ---------------------------------------------------------------- shell & routing
 let ME = null, cleanup = null, MAIN = null;
-const ROUTES = [['dashboard', 'dash'], ['users', 'users'], ['inbounds', 'inb'], ['routing', 'route'], ['settings', 'set'], ['logs', 'log']];
+const ROUTES = [['dashboard', 'dash'], ['users', 'users'], ['inbounds', 'inb'], ['nodes', 'node'], ['routing', 'route'], ['settings', 'set'], ['logs', 'log']];
 function setTheme(tm) { if (tm === 'auto') { delete document.documentElement.dataset.theme; } else document.documentElement.dataset.theme = tm; localStorage.setItem('pray.theme', tm); }
 function shell() {
   const cur = localStorage.getItem('pray.theme') || 'auto';
@@ -327,7 +346,7 @@ function route() {
   if (cleanup) { cleanup(); cleanup = null; }
   document.querySelectorAll('.ov').forEach((o) => o.remove()); modalCount = 0;
   const r = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('?')[0];
-  const views = { dashboard: viewDashboard, users: viewUsers, inbounds: viewInbounds, routing: viewRouting, settings: viewSettings, logs: viewLogs };
+  const views = { dashboard: viewDashboard, users: viewUsers, inbounds: viewInbounds, nodes: viewNodes, routing: viewRouting, settings: viewSettings, logs: viewLogs };
   const v = views[r] || viewDashboard;
   document.querySelectorAll('.nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (views[r] ? r : 'dashboard')));
   MAIN.replaceChildren();
@@ -474,7 +493,9 @@ function viewDashboard(main) {
 }
 
 // ---------------------------------------------------------------- users
-let INB_CACHE = null;
+let INB_CACHE = null, NODES = [];
+async function loadNodes() { try { NODES = await api('nodes'); } catch (e) { NODES = []; } return NODES; }
+const nodeName = (id) => (NODES.find((n) => n.id === id) || {}).name || ('#' + id);
 async function inboundsCached(force) { if (!INB_CACHE || force) INB_CACHE = await api('inbounds'); return INB_CACHE; }
 
 function viewUsers(main) {
@@ -648,7 +669,7 @@ function viewInbounds(main) {
   const list = h('div', { class: 'grid ibs' });
   main.append(h('div', { class: 'top' }, h('h1', null, t('inbounds')), h('button', { class: 'btn pri', onclick: () => presetPicker(load) }, icon('plus'), t('add_inbound'))), list);
   async function load() {
-    let ibs; try { ibs = await inboundsCached(true); } catch (e) { return toast(e.message, true); }
+    let ibs; try { [ibs] = await Promise.all([inboundsCached(true), loadNodes()]); } catch (e) { return toast(e.message, true); }
     if (!ibs.length) { list.replaceChildren(h('div', { class: 'card empty' }, h('p', null, t('no_inbounds')), h('button', { class: 'btn pri', onclick: () => presetPicker(load) }, icon('plus'), t('add_inbound')))); return; }
     list.replaceChildren(...ibs.map((ib) => {
       const toggle = sw(ib.enabled, async (e) => {
@@ -659,7 +680,8 @@ function viewInbounds(main) {
       const sec = secOf(ib), net = netOf(ib);
       return h('div', { class: 'card ib' },
         h('div', { class: 'row between' }, h('h3', null, ib.remark || ib.tag), toggle),
-        h('div', { class: 'meta' }, h('span', { class: 'badge ac' }, ib.protocol.toUpperCase()), net ? h('span', { class: 'badge' }, net) : null,
+        h('div', { class: 'meta' }, ib.node_id ? h('span', { class: 'badge warn' }, icon('node'), nodeName(ib.node_id)) : null,
+          h('span', { class: 'badge ac' }, ib.protocol.toUpperCase()), net ? h('span', { class: 'badge' }, net) : null,
           sec !== 'none' ? h('span', { class: 'badge ' + (sec === 'reality' ? 'ok' : '') }, sec) : null,
           ib.protocol === 'shadowsocks' ? h('span', { class: 'badge' }, (ib.settings.method || '').replace('2022-blake3-', '')) : null,
           ib.extra && ib.extra.flow ? h('span', { class: 'badge' }, 'vision') : null),
@@ -669,24 +691,28 @@ function viewInbounds(main) {
           h('span', null, t('traffic')), h('span', null, `↑ ${fmtB(ib.up)} · ↓ ${fmtB(ib.down)}`)),
         h('div', { class: 'foot' }, h('span', { class: 'tiny muted mono' }, ib.tag), h('div', { class: 'row', style: 'gap:6px' },
           h('button', { class: 'btn sm', onclick: () => inboundForm(ib, load) }, icon('edit'), t('edit')),
-          h('button', { class: 'btn sm danger', onclick: async () => { if (await ask(t('del_inbound_q', ib.remark || ib.tag), t('del'), true)) { await busy(null, () => api('inbounds/' + ib.id, { method: 'DELETE' })); load(); } } }, icon('trash')))));
+          h('button', { class: 'btn sm danger', onclick: async () => { if (await ask(t('del_inbound_q', ib.remark || ib.tag), t('del'), true)) { const r = await busy(null, () => api('inbounds/' + ib.id, { method: 'DELETE' })); if (r && r.warning) toast(r.warning, true); load(); } } }, icon('trash')))));
     }));
   }
   load();
 }
 function presetPicker(after) {
   const P = [['reality', 'shield', 'p_reality', 'p_reality_d'], ['xhttp', 'layers', 'p_xhttp', 'p_xhttp_d'], ['trojan-reality', 'key', 'p_trojan', 'p_trojan_d'], ['ss2022', 'zap', 'p_ss', 'p_ss_d'], ['custom', 'code', 'p_custom', 'p_custom_d']];
-  const body = h('div', { class: 'presets' }, P.map(([k, ic, n, d]) => h('button', { class: 'preset', onclick: () => pick(k) }, h('b', null, icon(ic), t(n), k === 'reality' ? h('span', { class: 'badge ok' }, '★') : null), h('p', null, t(d)))));
+  let node = 0;
+  const srv = NODES.length ? field(t('server'), h('select', { onchange: (e) => { node = +e.target.value; } },
+    h('option', { value: 0 }, t('this_server')), NODES.filter((n) => n.enabled).map((n) => h('option', { value: n.id }, n.name)))) : null;
+  const grid = h('div', { class: 'presets' }, P.map(([k, ic, n, d]) => h('button', { class: 'preset', onclick: () => pick(k) }, h('b', null, icon(ic), t(n), k === 'reality' ? h('span', { class: 'badge ok' }, '★') : null), h('p', null, t(d)))));
+  const body = h('div', { class: 'stack' }, srv, grid);
   const m = modal({ title: t('choose_type'), body, wide: true });
   async function pick(kind) {
     if (kind === 'custom') {
       m.close();
       const port = 20000 + Math.floor(Math.random() * 40000);
-      return inboundForm({ id: 0, tag: '', remark: 'Custom', enabled: true, protocol: 'vless', listen: '', port, settings: { decryption: 'none' },
+      return inboundForm({ id: 0, node_id: node, tag: '', remark: 'Custom', enabled: true, protocol: 'vless', listen: '', port, settings: { decryption: 'none' },
         stream: { network: 'ws', security: 'none', wsSettings: { path: '/' + Math.random().toString(36).slice(2, 10) } }, sniffing: {}, extra: {} }, after, true);
     }
     body.replaceChildren(h('div', { class: 'row', style: 'justify-content:center;padding:30px' }, h('span', { class: 'spin' }), t('picking')));
-    try { const draft = await api('presets/' + kind); m.close(); inboundForm(draft, after, false); } catch (e) { toast(e.message, true); m.close(); }
+    try { const draft = await api('presets/' + kind + (node ? '?node=' + node : '')); m.close(); inboundForm(draft, after, false); } catch (e) { toast(e.message, true); m.close(); }
   }
 }
 function inboundForm(ib, after, openAdv) {
@@ -708,11 +734,12 @@ function inboundForm(ib, after, openAdv) {
   const ta = (v, rows) => h('textarea', { rows: rows || 8, spellcheck: 'false' }, js(v));
   const tSettings = ta(ib.settings, 5), tStream = ta(ib.stream, 12), tSniff = ta(ib.sniffing, 4), tExtra = ta(ib.extra, 5);
   const scanBtn = h('button', { class: 'btn', type: 'button', onclick: () => busy(scanBtn, async () => {
-    const r = await api('sni-scan');
+    const r = await api('sni-scan' + (ib.node_id ? '?node=' + ib.node_id : ''));
     scanBox.replaceChildren(h('div', { class: 'scan' }, r.map((x) => h('div', { class: x.ok ? '' : 'no', onclick: () => { if (x.ok) { sni.value = x.domain; scanBox.replaceChildren(); } } },
       h('span', null, (x.ok ? '✔ ' : '✘ ') + x.domain), h('span', { class: 'muted' }, x.ok ? x.ms + ' ms' : x.error)))));
   }) }, t('pick'));
   const body = h('div', { class: 'stack' },
+    ib.node_id ? h('div', { class: 'notice info' }, h('b', null, t('server') + ': ' + nodeName(ib.node_id)), ' · ', t('node_fw')) : null,
     h('div', { class: 'fgrid' },
       field(t('remark'), remark, t('remark_hint')),
       field(t('port'), h('div', { class: 'row', style: 'gap:6px' }, port, h('button', { class: 'btn icon', type: 'button', title: t('random'), onclick: () => { port.value = 20000 + Math.floor(Math.random() * 40000); } }, icon('dice')))),
@@ -737,10 +764,77 @@ function inboundForm(ib, after, openAdv) {
     if (obj.protocol === 'shadowsocks' && method.value !== method0) { obj.settings.method = method.value; delete obj.settings.password; }
     if (isNew) obj.extra.attach_all = attach.checked;
     toast(t('applying'));
-    if (isNew) await api('inbounds', { body: obj }); else await api('inbounds/' + ib.id, { method: 'PUT', body: obj });
-    toast(t('inbound_saved')); m.close(); after && after();
+    const res = isNew ? await api('inbounds', { body: obj }) : await api('inbounds/' + ib.id, { method: 'PUT', body: obj });
+    toast(t('inbound_saved')); if (res && res.warning) toast(res.warning, true); m.close(); after && after();
   }) }, isNew ? t('create') : t('save'));
   const m = modal({ title: isNew ? t('add_inbound') : t('edit_inbound', ib.remark || ib.tag), body, wide: true, foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), save] });
+}
+
+// ---------------------------------------------------------------- nodes
+const INSTALL_NODE = 'tar xzf pray-*-linux-amd64.tar.gz && cd pray && sudo bash install.sh --node';
+function viewNodes(main) {
+  const list = h('div', { class: 'grid ibs' });
+  main.append(h('div', { class: 'top' }, h('h1', null, t('nodes')), h('button', { class: 'btn pri', onclick: () => addNode() }, icon('plus'), t('node_add'))), list);
+  const cmd = () => h('div', { class: 'linkrow' }, h('code', { class: 'grow', style: 'word-break:break-all' }, INSTALL_NODE), h('button', { class: 'btn sm', onclick: () => copy(INSTALL_NODE) }, icon('copy')));
+  function addNode() {
+    const name = h('input', { placeholder: 'NL-1' }), key = h('textarea', { rows: 3, spellcheck: 'false', placeholder: t('node_key_ph') }), host = h('input', { placeholder: 'auto' });
+    const go = h('button', { class: 'btn pri', onclick: () => busy(go, async () => {
+      await api('nodes', { body: { name: name.value, key: key.value, host: host.value } });
+      toast(t('node_added')); m.close(); load();
+    }) }, t('node_connect'));
+    const m = modal({ title: t('node_add'), wide: true, body: h('div', { class: 'stack' },
+      h('p', { class: 'small muted', style: 'margin:0' }, t('node_d')),
+      h('div', null, h('div', { class: 'small', style: 'margin-bottom:6px' }, t('node_step1')), cmd()),
+      field(t('node_step2'), key),
+      h('div', { class: 'fgrid' }, field(t('name'), name), field(t('node_host'), host, t('node_host_hint')))),
+      foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), go] });
+  }
+  function editNode(n) {
+    const name = h('input', { value: n.name }), host = h('input', { value: n.host }), key = h('textarea', { rows: 2, spellcheck: 'false', placeholder: t('node_key_ph') });
+    const en = h('input', { type: 'checkbox', checked: n.enabled });
+    const save = h('button', { class: 'btn pri', onclick: () => busy(save, async () => {
+      await api('nodes/' + n.id, { method: 'PUT', body: { name: name.value, host: host.value, key: key.value, enabled: en.checked } });
+      toast(t('saved')); m.close(); load();
+    }) }, t('save'));
+    const m = modal({ title: t('node_edit', n.name), wide: true, body: h('div', { class: 'stack' },
+      h('div', { class: 'fgrid' }, field(t('name'), name), field(t('node_host'), host, t('node_host_hint'))),
+      h('label', { class: 'check' }, en, t('enabled_l')),
+      field(t('node_rekey'), key)),
+      foot: [h('button', { class: 'btn', onclick: () => m.close() }, t('cancel')), save] });
+  }
+  async function load() {
+    let ns; try { ns = await loadNodes(); } catch (e) { return; }
+    if (!ns.length) {
+      list.replaceChildren(h('div', { class: 'card empty', style: 'grid-column:1/-1' }, h('p', null, t('node_none')), h('p', { class: 'small' }, t('node_d')),
+        h('button', { class: 'btn pri', onclick: () => addNode() }, icon('plus'), t('node_add'))));
+      return;
+    }
+    list.replaceChildren(...ns.map((n) => {
+      const st = n.state || {}, sys = st.sys || {};
+      const badge = !n.enabled ? h('span', { class: 'badge' }, t('node_disabled')) : st.connected ? h('span', { class: 'badge ok' }, t('node_online')) : h('span', { class: 'badge bad' }, t('node_offline'));
+      const sb = h('button', { class: 'btn sm', onclick: () => busy(sb, async () => { const r = await api('nodes/' + n.id + '/sync', { body: {} }); r.warning ? toast(r.warning, true) : toast(t('node_synced')); load(); }) }, icon('refresh'), t('node_sync'));
+      return h('div', { class: 'card ib' },
+        h('div', { class: 'row between' }, h('h3', null, icon('node'), n.name), badge),
+        st.error && n.enabled ? h('div', { class: 'notice', style: 'margin:10px 0' }, st.error) : h('div', { class: 'meta' },
+          st.version ? h('span', { class: 'badge' }, 'pRAY ' + st.version) : null,
+          st.xray_version ? h('span', { class: 'badge ' + (st.running ? 'ok' : 'bad') }, 'xray ' + st.xray_version) : null),
+        h('div', { class: 'kv' },
+          h('span', null, t('node_host')), h('span', { class: 'mono' }, n.host),
+          h('span', null, t('api_addr')), h('span', { class: 'mono' }, `${n.api_host}:${n.api_port}`),
+          h('span', null, t('node_inbounds')), h('span', null, n.inbounds),
+          h('span', null, t('st_online')), h('span', null, st.users_online || 0),
+          sys.cores ? h('span', null, t('cpu')) : null, sys.cores ? h('span', null, `${(sys.cpu || 0).toFixed(0)}% · ${sys.cores} ${t('cores')}`) : null,
+          sys.mem_total ? h('span', null, t('mem')) : null, sys.mem_total ? h('span', null, `${fmtB(sys.mem_used)} / ${fmtB(sys.mem_total)}`) : null,
+          st.connected ? h('span', null, t('speed')) : null, st.connected ? h('span', null, `↓ ${fmtBits(st.speed_down || 0)} · ↑ ${fmtBits(st.speed_up || 0)}`) : null,
+          h('span', null, t('last_seen')), h('span', null, ago(st.last_seen))),
+        h('div', { class: 'foot' }, h('span'), h('div', { class: 'row', style: 'gap:6px' }, sb,
+          h('button', { class: 'btn sm', onclick: () => editNode(n) }, icon('edit'), t('edit')),
+          h('button', { class: 'btn sm danger', onclick: async () => { if (await ask(t('node_del_q', n.name), t('del'), true)) { await busy(null, () => api('nodes/' + n.id, { method: 'DELETE' })); load(); } } }, icon('trash')))));
+    }));
+  }
+  load();
+  const timer = setInterval(() => { if (!modalCount && !document.hidden) load(); }, 5000);
+  cleanup = () => clearInterval(timer);
 }
 
 // ---------------------------------------------------------------- routing

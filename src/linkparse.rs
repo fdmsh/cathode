@@ -418,7 +418,7 @@ mod tests {
         for kind in ["reality", "xhttp", "trojan-reality", "ss2022"] {
             let mut ib = crate::setup::preset(kind, &ctx).unwrap();
             ib.id = 1;
-            let links = crate::links::user_links(&[ib.clone()], &u, "203.0.113.7");
+            let links = crate::links::user_links(&[ib.clone()], &u, "203.0.113.7", &Default::default());
             assert_eq!(links.len(), 1, "{kind}: no link");
             let srv = parse(&links[0].1).unwrap_or_else(|e| panic!("{kind}: {e} in {}", links[0].1));
             assert_eq!((srv.host.as_str(), srv.port), ("203.0.113.7", ib.port), "{kind}");

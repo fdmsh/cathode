@@ -205,8 +205,8 @@ pub async fn bundle(State(app): St, Path(kind): Path<String>, Json(b): Json<Bund
     }
     ns.normalize();
 
-    // missing inbounds are created from presets and given to every user
-    let inbounds = app.db.inbounds()?;
+    // missing inbounds are created from presets (on this server) and given to every user
+    let inbounds: Vec<Inbound> = app.db.inbounds()?.into_iter().filter(|i| i.node_id == 0).collect();
     let mut created: Vec<i64> = vec![];
     let mut taken: HashSet<u16> = inbounds.iter().map(|i| i.port).collect();
     taken.insert(ns.panel_port);

@@ -198,6 +198,10 @@ pub struct App {
     pub rejected_exits: Mutex<crate::routing::Rejected>,
     /// Third-party links for user subscriptions, cached per ext_subs generation
     pub ext_links_cache: Mutex<(u64, Arc<Vec<(String, String)>>)>,
+    pub node_state: RwLock<HashMap<i64, crate::nodes::NodeState>>,
+    node_locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// wakes the node supervisor after any change
+    pub nodes_notify: Notify,
 }
 
 impl App {
@@ -219,7 +223,47 @@ impl App {
             web_restart: Notify::new(),
             rejected_exits: Default::default(),
             ext_links_cache: Mutex::new((u64::MAX, Arc::new(vec![]))),
+            node_state: Default::default(),
+            node_locks: Default::default(),
+            nodes_notify: Notify::new(),
         }
+    }
+
+    /// Client-link address of every enabled node.
+    pub fn node_hosts(&self) -> HashMap<i64, String> {
+        self.db.nodes().unwrap_or_default().into_iter().filter(|n| n.enabled).map(|n| (n.id, n.host)).collect()
+    }
+
+    pub fn node_lock(&self, id: i64) -> Arc<tokio::sync::Mutex<()>> {
+        self.node_locks.lock().unwrap().entry(id).or_default().clone()
+    }
+
+    /// Config for a node: its inbounds and their users, the shared blocking/DNS rules.
+    /// Exits and custom JSON stay on this server (a node usually is the exit itself).
+    pub fn build_node_config(&self, node_id: i64) -> Result<Value> {
+        let inbounds: Vec<Inbound> = self.db.inbounds()?.into_iter().filter(|i| i.node_id == node_id).collect();
+        let users = self.db.active_users_with_inbounds(now())?;
+        let mut s = self.settings();
+        s.rt_exit = "off".into();
+        let o = config::Opts {
+            api_port: 0, // the node puts its own port here
+            loglevel: &s.xray_loglevel,
+            custom_outbounds: Value::Null,
+            custom_rules: Value::Null,
+            plan: crate::routing::plan(&s, &[]),
+        };
+        Ok(config::build(&inbounds, &users, &o).0)
+    }
+
+    /// Online users on this server and all nodes: name -> IPs.
+    pub fn online_all(&self) -> HashMap<String, Vec<String>> {
+        let mut m = self.online.read().unwrap().clone();
+        for st in self.node_state.read().unwrap().values() {
+            for (k, v) in &st.online {
+                m.entry(k.clone()).or_default().extend(v.iter().cloned());
+            }
+        }
+        m
     }
 
     pub fn exits(&self, s: &Settings) -> Vec<crate::routing::Exit> {
@@ -275,7 +319,7 @@ impl App {
     }
 
     fn build_with(&self, exits: &[crate::routing::Exit]) -> Result<(Value, LiveMap)> {
-        let inbounds = self.db.inbounds()?;
+        let inbounds: Vec<Inbound> = self.db.inbounds()?.into_iter().filter(|i| i.node_id == 0).collect();
         let users = self.db.active_users_with_inbounds(now())?;
         let (s, co, cr) = self.opts();
         let o = config::Opts {
@@ -304,6 +348,7 @@ impl App {
                     *live = map;
                     let keep: std::collections::HashSet<String> = self.exits_all_keys();
                     self.rejected_exits.lock().unwrap().retain(|k, _| keep.contains(k));
+                    self.nodes_notify.notify_one();
                     return Ok(());
                 }
                 Err(e) => {
@@ -331,6 +376,8 @@ impl App {
     /// Hot user sync through the xray API, without a restart.
     /// Diffs what should be loaded (the database) against what is loaded and applies the difference.
     pub async fn sync(&self) -> Result<()> {
+        // nodes catch up on their own (users there change too)
+        self.nodes_notify.notify_one();
         let mut live = self.live.lock().await;
         if !self.xray.status().running {
             return Ok(());
@@ -339,7 +386,7 @@ impl App {
             .db
             .inbounds()?
             .into_iter()
-            .filter(|i| i.enabled)
+            .filter(|i| i.enabled && i.node_id == 0)
             .map(|i| (i.id, i))
             .collect();
         let by_tag: HashMap<&str, &Inbound> = inbounds.values().map(|i| (i.tag.as_str(), i)).collect();
@@ -415,13 +462,24 @@ impl App {
             return Ok(());
         }
         let stats = self.xray.api.query_stats(true).await?;
+        let (tu, td) = self.ingest_stats(stats.iter().map(|s| (s.name.as_str(), s.value)))?;
+        let t = now();
+        let dt = (t - self.last_collect.swap(t, Ordering::Relaxed)).max(1);
+        self.speed_up.store(tu / dt, Ordering::Relaxed);
+        self.speed_down.store(td / dt, Ordering::Relaxed);
+        Ok(())
+    }
+
+    /// Stores xray traffic counters ("user>>>name>>>traffic>>>uplink" ...), from this
+    /// server or a node. Returns the inbound totals (up, down).
+    pub fn ingest_stats<'a>(&self, stats: impl Iterator<Item = (&'a str, i64)>) -> Result<(i64, i64)> {
         let mut users: HashMap<&str, (i64, i64)> = HashMap::new();
         let mut inbounds: HashMap<&str, (i64, i64)> = HashMap::new();
-        for s in &stats {
-            if s.value == 0 {
+        for (name, value) in stats {
+            if value == 0 {
                 continue;
             }
-            let p: Vec<&str> = s.name.split(">>>").collect();
+            let p: Vec<&str> = name.split(">>>").collect();
             if p.len() != 4 || p[2] != "traffic" {
                 continue;
             }
@@ -432,31 +490,34 @@ impl App {
             };
             let e = m.entry(p[1]).or_default();
             if p[3] == "uplink" {
-                e.0 += s.value;
+                e.0 += value;
             } else {
-                e.1 += s.value;
+                e.1 += value;
             }
         }
-        let t = now();
-        let dt = (t - self.last_collect.swap(t, Ordering::Relaxed)).max(1);
         let (tu, td) = inbounds.values().fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
-        self.speed_up.store(tu / dt, Ordering::Relaxed);
-        self.speed_down.store(td / dt, Ordering::Relaxed);
         if users.is_empty() && inbounds.is_empty() {
-            return Ok(());
+            return Ok((0, 0));
         }
         let u: Vec<(String, i64, i64)> = users.into_iter().map(|(k, v)| (k.to_string(), v.0, v.1)).collect();
         let i: Vec<(String, i64, i64)> = inbounds.into_iter().map(|(k, v)| (k.to_string(), v.0, v.1)).collect();
-        self.db.add_traffic(&u, &i, t)?;
-        Ok(())
+        self.db.add_traffic(&u, &i, now())?;
+        Ok((tu, td))
     }
 
     pub fn is_online(&self, name: &str) -> bool {
         self.online.read().unwrap().contains_key(name)
+            || self.node_state.read().unwrap().values().any(|s| s.online.contains_key(name))
     }
 
     pub fn online_ips(&self, name: &str) -> Vec<String> {
-        self.online.read().unwrap().get(name).cloned().unwrap_or_default()
+        let mut v = self.online.read().unwrap().get(name).cloned().unwrap_or_default();
+        for s in self.node_state.read().unwrap().values() {
+            if let Some(ips) = s.online.get(name) {
+                v.extend(ips.iter().cloned());
+            }
+        }
+        v
     }
 
     /// Background loop: stats, online users, limits/expiry, periodic resets.

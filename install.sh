@@ -5,8 +5,10 @@
 #   bash install.sh --host 1.2.3.4  set the public address manually
 #   bash install.sh --uninstall     remove (data in /var/lib/pray is kept)
 #   bash install.sh --uninstall --purge   remove together with the data
+#   bash install.sh --node          install as a NODE: xray managed by a pRAY panel
+#                                   on another server (prints a key for the panel)
 #
-# Options: --port N (panel port), --xray-version vX.Y.Z, --xray-zip FILE (offline),
+# Options: --port N (panel port, or node API port), --xray-version vX.Y.Z, --xray-zip FILE (offline),
 #          --bin FILE (pray binary), --no-bbr, --no-firewall
 set -euo pipefail
 
@@ -21,7 +23,7 @@ c_warn() { printf '\033[33m! %s\033[0m\n' "$*"; }
 die() { printf '\033[31m✘ %s\033[0m\n' "$*" >&2; exit 1; }
 trap 'printf "\033[31m✘ installation aborted: error on line %s (command: %s)\033[0m\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-HOST="" PORT="" XRAY_VERSION="" XRAY_ZIP="" BIN="" BBR=1 FW=1 UNINSTALL=0 PURGE=0
+HOST="" PORT="" XRAY_VERSION="" XRAY_ZIP="" BIN="" BBR=1 FW=1 UNINSTALL=0 PURGE=0 NODE=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --host) HOST="$2"; shift ;;
@@ -33,21 +35,32 @@ while [ $# -gt 0 ]; do
     --no-firewall) FW=0 ;;
     --uninstall) UNINSTALL=1 ;;
     --purge) PURGE=1 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --node) NODE=1 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
   shift
 done
 
+SVC=pray OTHER=pray-node
+if [ "$NODE" = 1 ]; then
+  DATA=/var/lib/pray-node UNIT=/etc/systemd/system/pray-node.service SVC=pray-node OTHER=pray
+fi
+
 [ "$(id -u)" = 0 ] || die "run as root: sudo bash $0"
 command -v systemctl >/dev/null || die "systemd is required"
 
 if [ "$UNINSTALL" = 1 ]; then
-  systemctl disable --now pray 2>/dev/null || true
-  rm -f "$UNIT" /usr/local/bin/pray
+  systemctl disable --now "$SVC" 2>/dev/null || true
+  rm -f "$UNIT"
   systemctl daemon-reload || true
-  rm -rf "$OPT"
-  if [ "$PURGE" = 1 ]; then rm -rf "$DATA" /etc/sysctl.d/99-pray-bbr.conf; userdel pray 2>/dev/null || true; c_ok "pRAY removed together with its data"; else c_ok "pRAY removed. Data is kept in $DATA (to delete it: --uninstall --purge)"; fi
+  # the binary, xray and the CLI are shared with the other role, if it is installed here
+  if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -rf "$OPT" /usr/local/bin/pray; fi
+  if [ "$PURGE" = 1 ]; then
+    rm -rf "$DATA"
+    if [ ! -f "/etc/systemd/system/$OTHER.service" ]; then rm -f /etc/sysctl.d/99-pray-bbr.conf; userdel pray 2>/dev/null || true; fi
+    c_ok "pRAY ($SVC) removed together with its data"
+  else c_ok "pRAY ($SVC) removed. Data is kept in $DATA (to delete it: --uninstall --purge)"; fi
   exit 0
 fi
 
@@ -79,11 +92,12 @@ if ! "$BIN" version >/dev/null 2>&1; then die "binary $BIN does not run on this 
 
 UPGRADE=0
 [ -f "$DATA/pray.db" ] && UPGRADE=1
+[ "$NODE" = 1 ] && [ -f "$DATA/node.json" ] && UPGRADE=1
 
 id pray >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin pray 2>/dev/null || useradd -r -d "$DATA" -s /sbin/nologin pray
 install -d -m 755 "$OPT" "$OPT/xray"
 install -d -o pray -g pray -m 700 "$DATA"
-systemctl stop pray 2>/dev/null || true
+systemctl stop "$SVC" 2>/dev/null || true
 install -m 755 "$BIN" "$OPT/pray"
 c_ok "✔ panel: $("$OPT/pray" version)"
 
@@ -122,6 +136,7 @@ c_ok "✔ $("$OPT/xray/xray" version | head -1 | cut -d' ' -f1-2)"
 cat > /usr/local/bin/pray <<'EOF'
 #!/bin/sh
 export PRAY_DATA=/var/lib/pray
+export PRAY_NODE_DATA=/var/lib/pray-node
 if [ "$(id -u)" = 0 ]; then
   if command -v runuser >/dev/null 2>&1; then exec runuser -u pray -- /opt/pray/pray "$@"; fi
   exec su -s /bin/sh pray -c '/opt/pray/pray "$@"' -- sh "$@"
@@ -131,9 +146,16 @@ EOF
 chmod 755 /usr/local/bin/pray
 
 # ---------- systemd ----------
+if [ "$NODE" = 1 ]; then
+  DESC="pRAY node — xray managed by a pRAY panel"
+  EXEC="$OPT/pray node --data $DATA --xray $OPT/xray/xray"
+else
+  DESC="pRAY — Xray panel"
+  EXEC="$OPT/pray run --xray $OPT/xray/xray"
+fi
 cat > "$UNIT" <<EOF
 [Unit]
-Description=pRAY — Xray panel
+Description=$DESC
 After=network-online.target
 Wants=network-online.target
 
@@ -141,10 +163,10 @@ Wants=network-online.target
 User=pray
 Group=pray
 Environment=PRAY_DATA=$DATA
-ExecStart=$OPT/pray run --xray $OPT/xray/xray
+ExecStart=$EXEC
 Restart=always
 RestartSec=3
-StateDirectory=pray
+StateDirectory=$SVC
 StateDirectoryMode=0700
 AmbientCapabilities=CAP_NET_BIND_SERVICE CAP_NET_ADMIN
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_NET_ADMIN
@@ -175,7 +197,17 @@ if [ "$BBR" = 1 ]; then
 fi
 
 # ---------- initial setup ----------
-if [ "$UPGRADE" = 0 ]; then
+if [ "$NODE" = 1 ]; then
+  # creates the node identity (token, certificate) on first run; keeps it on upgrades
+  args=(node-key --data "$DATA")
+  [ -n "$HOST" ] && args+=(--host "$HOST")
+  [ -n "$PORT" ] && args+=(--port "$PORT")
+  if [ -z "$HOST" ] && [ "$UPGRADE" = 0 ]; then
+    ip="$(curl -fsS4 --max-time 8 https://api.ipify.org 2>/dev/null || curl -fsS4 --max-time 8 https://ifconfig.me 2>/dev/null || true)"
+    [ -n "$ip" ] && args+=(--host "$ip")
+  fi
+  NODE_KEY="$(/usr/local/bin/pray "${args[@]}")"
+elif [ "$UPGRADE" = 0 ]; then
   args=(init --xray "$OPT/xray/xray")
   [ -n "$HOST" ] && args+=(--host "$HOST")
   [ -n "$PORT" ] && args+=(--port "$PORT")
@@ -186,7 +218,11 @@ fi
 
 # ---------- firewall ----------
 if [ "$FW" = 1 ]; then
-  PORTS="$(/usr/local/bin/pray ports 2>/dev/null || true)"
+  if [ "$NODE" = 1 ]; then
+    PORTS="$(grep -o '"port": *[0-9]*' "$DATA/node.json" | grep -o '[0-9]*$' || true)"
+  else
+    PORTS="$(/usr/local/bin/pray ports 2>/dev/null || true)"
+  fi
   if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
     for p in $PORTS; do ufw allow "$p" >/dev/null 2>&1 || c_warn "ufw: failed to open port $p"; done; c_ok "✔ opened ports in ufw: $PORTS"
   elif command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
@@ -195,12 +231,23 @@ if [ "$FW" = 1 ]; then
   fi
 fi
 
-systemctl enable --now pray >/dev/null 2>&1 || true
+systemctl enable --now "$SVC" >/dev/null 2>&1 || true
 sleep 2
-if systemctl is-active --quiet pray; then
-  c_ok "✔ pray service is running"
+if systemctl is-active --quiet "$SVC"; then
+  c_ok "✔ $SVC service is running"
 else
-  c_warn "the service did not start, see: journalctl -u pray -n 50"
+  c_warn "the service did not start, see: journalctl -u $SVC -n 50"
+fi
+if [ "$NODE" = 1 ]; then
+  echo
+  c_ok "Node is ready. In the panel open Nodes → Add node and paste this key:"
+  echo
+  echo "$NODE_KEY"
+  echo
+  echo "Keep the key secret: it gives control over this node. Print it again: pray node-key"
+  echo "Inbound ports you create on this node must be open in the server's firewall."
+  echo "Commands: pray node-key | systemctl restart pray-node | journalctl -u pray-node -f"
+  exit 0
 fi
 if [ "$UPGRADE" = 1 ]; then /usr/local/bin/pray info; fi
 echo

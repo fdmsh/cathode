@@ -69,7 +69,53 @@ const MIGRATIONS: &[&str] = &[
   links TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL
 );"#,
+    // 2: nodes
+    r#"CREATE TABLE nodes(
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  host TEXT NOT NULL,
+  api_host TEXT NOT NULL,
+  api_port INTEGER NOT NULL,
+  token TEXT NOT NULL,
+  pin TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+ALTER TABLE inbounds ADD COLUMN node_id INTEGER NOT NULL DEFAULT 0;"#,
 ];
+
+/// A server running `pray node`, managed by this panel.
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct Node {
+    pub id: i64,
+    pub name: String,
+    /// address put into client links
+    pub host: String,
+    pub api_host: String,
+    pub api_port: u16,
+    #[serde(skip_serializing)]
+    pub token: String,
+    #[serde(skip_serializing)]
+    pub pin: String,
+    #[serde(default = "t")]
+    pub enabled: bool,
+}
+
+const NODE_COLS: &str = "id,name,host,api_host,api_port,token,pin,enabled";
+
+fn node_row(r: &Row) -> rusqlite::Result<Node> {
+    Ok(Node {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        host: r.get(2)?,
+        api_host: r.get(3)?,
+        api_port: r.get::<_, i64>(4)? as u16,
+        token: r.get(5)?,
+        pin: r.get(6)?,
+        enabled: r.get::<_, i64>(7)? != 0,
+    })
+}
 
 fn migrate(c: &mut Connection) -> Result<()> {
     let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
@@ -155,6 +201,9 @@ pub struct Inbound {
     pub up: i64,
     #[serde(default)]
     pub down: i64,
+    /// 0 = this server, otherwise the node it runs on
+    #[serde(default)]
+    pub node_id: i64,
 }
 
 impl Inbound {
@@ -221,7 +270,7 @@ impl User {
 }
 
 const USER_COLS: &str = "id,name,uuid,secret,sub_token,enabled,limit_bytes,up,down,expire_at,hold_days,reset_days,next_reset_at,note,created_at,last_seen";
-const INB_COLS: &str = "id,tag,remark,enabled,protocol,listen,port,settings,stream,sniffing,extra,up,down";
+const INB_COLS: &str = "id,tag,remark,enabled,protocol,listen,port,settings,stream,sniffing,extra,up,down,node_id";
 
 fn user_row(r: &Row) -> rusqlite::Result<User> {
     Ok(User {
@@ -265,6 +314,7 @@ fn inbound_row(r: &Row) -> rusqlite::Result<Inbound> {
         extra: json_col(r, 10)?,
         up: r.get(11)?,
         down: r.get(12)?,
+        node_id: r.get(13)?,
     })
 }
 
@@ -369,9 +419,9 @@ impl Db {
     pub fn insert_inbound(&self, i: &Inbound) -> Result<i64> {
         let c = self.conn();
         c.execute(
-            "INSERT INTO inbounds(tag,remark,enabled,protocol,listen,port,settings,stream,sniffing,extra,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+            "INSERT INTO inbounds(tag,remark,enabled,protocol,listen,port,settings,stream,sniffing,extra,created_at,node_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
             params![i.tag, i.remark, i.enabled as i64, i.protocol, i.listen, i.port as i64,
-                i.settings.to_string(), i.stream.to_string(), i.sniffing.to_string(), i.extra.to_string(), now()],
+                i.settings.to_string(), i.stream.to_string(), i.sniffing.to_string(), i.extra.to_string(), now(), i.node_id],
         )?;
         Ok(c.last_insert_rowid())
     }
@@ -676,6 +726,41 @@ impl Db {
 
     pub fn sessions_clear(&self) {
         let _ = self.conn().execute("DELETE FROM sessions", []);
+    }
+
+    // ---------- nodes ----------
+    pub fn nodes(&self) -> Result<Vec<Node>> {
+        let c = self.read();
+        let mut st = c.prepare_cached(&format!("SELECT {NODE_COLS} FROM nodes ORDER BY id"))?;
+        let v = st.query_map([], node_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(v)
+    }
+
+    pub fn node(&self, id: i64) -> Result<Option<Node>> {
+        let c = self.read();
+        Ok(c.query_row(&format!("SELECT {NODE_COLS} FROM nodes WHERE id=?1"), [id], node_row).optional()?)
+    }
+
+    pub fn save_node(&self, n: &Node) -> Result<i64> {
+        let c = self.conn();
+        if n.id == 0 {
+            c.execute(
+                "INSERT INTO nodes(name,host,api_host,api_port,token,pin,enabled,created_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",
+                params![n.name, n.host, n.api_host, n.api_port as i64, n.token, n.pin, n.enabled as i64, now()],
+            )?;
+            Ok(c.last_insert_rowid())
+        } else {
+            c.execute(
+                "UPDATE nodes SET name=?2,host=?3,api_host=?4,api_port=?5,token=?6,pin=?7,enabled=?8 WHERE id=?1",
+                params![n.id, n.name, n.host, n.api_host, n.api_port as i64, n.token, n.pin, n.enabled as i64],
+            )?;
+            Ok(n.id)
+        }
+    }
+
+    pub fn delete_node(&self, id: i64) -> Result<()> {
+        self.conn().execute("DELETE FROM nodes WHERE id=?1", [id])?;
+        Ok(())
     }
 
     // ---------- third-party subscriptions ----------
